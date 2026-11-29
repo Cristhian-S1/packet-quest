@@ -26,9 +26,9 @@ static func fight(tree: SceneTree, boss: FirewallBoss) -> bool:
 		var wall_x: float = boss.get(&"_wall").position.x
 		var target_x: float = clampf(wall_x - 110.0, 25.0, 370.0)
 		var port_y: float = boss.get(&"_port_y")
-		if boss.phase == 2 and port_y >= 0.0 and port_y <= 260.0:
+		if port_y >= 0.0 and port_y <= 260.0:
 			target_x = clampf(wall_x - (player.position.y - port_y) - 10.0, 25.0, 435.0)
-		if boss.phase == 2 and port_y > 260.0:
+		if port_y > 260.0:
 			target_x = minf(wall_x - 60.0, 420.0)
 		for rule: RuleBar in boss.get(&"_rules"):
 			if rule.visible and rule.position.x > player.position.x and 0 not in rule.get(&"_lanes"):

@@ -27,6 +27,9 @@ func run(tree: SceneTree) -> PackedStringArray:
 			errors.append("falta la escena %s" % SCENES[index])
 			continue
 		await _exercise(tree, SCENES[index], index, frames)
+		if index < 10 and index % 2 == 0:
+			for arena_index: int in range(2):
+				await _exercise(tree, SCENES[index], index, frames, arena_index)
 		await _transitions(tree, SCENES[index], index)
 	finished = true
 	return errors
@@ -37,9 +40,10 @@ func _setup(index: int) -> void:
 	GameState.in_boss = index < 8 and index % 2 == 1
 	GameState.checkpoint = Vector2(64, 296) if GameState.in_boss else Vector2(48, 296)
 	GameState.puzzle_complete = false
+	GameState.quarantine_rewards.clear()
 	GameState.playing = false
 
-func _exercise(tree: SceneTree, path: String, index: int, frames: int) -> void:
+func _exercise(tree: SceneTree, path: String, index: int, frames: int, arena_index: int = -1) -> void:
 	_setup(index)
 	var baseline: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var scene: Node = (load(path) as PackedScene).instantiate()
@@ -54,7 +58,10 @@ func _exercise(tree: SceneTree, path: String, index: int, frames: int) -> void:
 		_send_capture_key(KEY_J)
 	var player: PacketPlayer = tree.get_first_node_in_group(&"player") as PacketPlayer
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 0x51f00d + index
+	rng.seed = 0x51f00d + index + 100 * (arena_index + 1)
+	seed(rng.seed)
+	if arena_index >= 0:
+		await _enter_arena(tree, scene, player, arena_index)
 	var inside: int = 0
 	for frame: int in range(frames):
 		if not is_instance_valid(scene):
@@ -106,6 +113,8 @@ func _exercise(tree: SceneTree, path: String, index: int, frames: int) -> void:
 			tree.root.add_child(scene)
 			await tree.physics_frame
 			player = tree.get_first_node_in_group(&"player") as PacketPlayer
+			if arena_index >= 0:
+				await _enter_arena(tree, scene, player, arena_index)
 	_release()
 	if is_instance_valid(scene):
 		scene.queue_free()
@@ -117,6 +126,20 @@ func _exercise(tree: SceneTree, path: String, index: int, frames: int) -> void:
 	var after: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	if after > baseline:
 		errors.append("%s: nodos tras liberar %d > %d" % [path, after, baseline])
+
+func _enter_arena(tree: SceneTree, scene: Node, byte: PacketPlayer, index: int) -> void:
+	var extension: LevelExtension = scene.get("extension") as LevelExtension
+	var arena: QuarantineArena = extension.arenas[index]
+	byte.position = arena.position + Vector2(5, -8)
+	byte.camera.reset_smoothing()
+	Input.action_press(&"move_right")
+	for _frame: int in range(36):
+		await tree.physics_frame
+		if arena.barriers_closed() and not arena.active_enemies().is_empty():
+			break
+	Input.action_release(&"move_right")
+	if not arena.barriers_closed():
+		errors.append("fuzz no entra en %s" % arena.arena_id)
 
 func _inside_solid(player: PacketPlayer) -> bool:
 	var shape: RectangleShape2D = RectangleShape2D.new()

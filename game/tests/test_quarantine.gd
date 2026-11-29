@@ -1,41 +1,24 @@
 extends RefCounted
 
-const ARENA_PATH: String = "res://scripts/objects/quarantine_arena.gd"
-
 func run(tree: SceneTree) -> PackedStringArray:
 	var errors: PackedStringArray = []
-	if not ResourceLoader.exists(ARENA_PATH):
-		return ["Falta el componente de cuarentena."]
-	var arena_script: Script = load(ARENA_PATH) as Script
-	var stage: Node2D = _build_trial(tree, arena_script)
+	var stage: Node2D = _build_trial(tree)
 	var byte: PacketPlayer = stage.get_node("Byte") as PacketPlayer
-	var arena: Node2D = stage.get_node("Quarantine") as Node2D
-	await _enter(tree, byte)
-	if not bool(arena.call("barriers_closed")):
+	var arena: QuarantineArena = stage.get_node("Quarantine") as QuarantineArena
+	await _enter(tree, byte, arena)
+	if not arena.barriers_closed():
 		errors.append("La entrada de Byte debe cerrar ambas barreras.")
-	# Morir y reconstruir la escena es el mismo ciclo que usa GameState.retry.
-	byte.health.damage(byte.health.max_health)
-	stage.queue_free()
-	await tree.process_frame
-	stage = _build_trial(tree, arena_script)
-	byte = stage.get_node("Byte") as PacketPlayer
-	arena = stage.get_node("Quarantine") as Node2D
-	if bool(arena.call("barriers_closed")):
-		errors.append("Las barreras deben volver a abrir al reaparecer.")
-	await _enter(tree, byte)
-	if int(arena.get("wave_index")) != 0 or not bool(arena.call("barriers_closed")):
-		errors.append("La arena debe volver a la primera oleada al entrar tras morir.")
 	for wave: int in range(2):
-		var enemies: Array = arena.call("active_enemies")
+		var enemies: Array[EnemyBase] = arena.active_enemies()
 		if enemies.size() != 1:
 			errors.append("Debe aparecer un enemigo en la oleada %d." % (wave + 1))
 		for enemy: EnemyBase in enemies:
 			enemy.take_damage(enemy.health.max_health, Vector2.ZERO)
 		for _frame: int in range(4):
 			await tree.physics_frame
-		if bool(arena.call("barriers_closed")) != (wave == 0):
+		if arena.barriers_closed() != (wave == 0):
 			errors.append("Las barreras se abren solo al terminar la última oleada.")
-	var repair: Area2D = arena.get_node_or_null("RepairPacket") as Area2D
+	var repair: RepairPacket = arena.get_node_or_null("RepairPacket") as RepairPacket
 	if repair == null:
 		errors.append("Limpiar la arena deja un paquete de reparación.")
 	else:
@@ -51,34 +34,69 @@ func run(tree: SceneTree) -> PackedStringArray:
 			errors.append("Recoger el paquete da un PV y retira el paquete.")
 	stage.queue_free()
 	await tree.process_frame
-	stage = _build_trial(tree, arena_script)
-	arena = stage.get_node("Quarantine") as Node2D
-	if not bool(arena.get("cleared")) or arena.has_node("RepairPacket"):
+	stage = _build_trial(tree)
+	arena = stage.get_node("Quarantine") as QuarantineArena
+	if not arena.cleared or arena.has_node("RepairPacket"):
 		errors.append("Reaparecer no repone la reparación que ya se recogió.")
 	stage.queue_free()
 	await tree.process_frame
+	await _retry_in_level(tree, errors)
 	return errors
 
-func _build_trial(tree: SceneTree, arena_script: Script) -> Node2D:
+func _build_trial(tree: SceneTree) -> Node2D:
 	var stage: Node2D = Node2D.new()
 	tree.root.add_child(stage)
 	stage.add_child(ProjectilePool.new())
 	StageBuilder.platform(stage, Vector2(0, 304), Vector2(640, 56))
 	var byte: PacketPlayer = StageBuilder.player(stage, Vector2(60, 296), 640)
 	byte.name = &"Byte"
-	var arena: Node2D = arena_script.new() as Node2D
+	var arena: QuarantineArena = QuarantineArena.new()
 	arena.name = &"Quarantine"
 	arena.position = Vector2(120, 304)
-	arena.set("arena_id", &"test_quarantine")
+	arena.arena_id = &"test_quarantine"
 	for x: float in [140.0, 172.0]:
 		var enemy: EnemyBase = PopUp.new()
 		enemy.position = Vector2(x, -8)
 		var wave: Array[EnemyBase] = [enemy]
-		arena.call("add_wave", wave)
+		arena.add_wave(wave)
 	stage.add_child(arena)
 	return stage
 
-func _enter(tree: SceneTree, byte: PacketPlayer) -> void:
-	byte.position.x = 175.0
+func _enter(tree: SceneTree, byte: PacketPlayer, arena: QuarantineArena) -> void:
+	byte.position = arena.position + Vector2(55.0, -8.0)
+	byte.camera.reset_smoothing()
 	for _frame: int in range(5):
 		await tree.physics_frame
+
+func _retry_in_level(tree: SceneTree, errors: PackedStringArray) -> void:
+	GameState.start_run(1)
+	await tree.scene_changed
+	var level: World1Level1 = tree.current_scene as World1Level1
+	var byte: PacketPlayer = level.player
+	var arena: QuarantineArena = level.extension.arenas[0]
+	byte.position = Vector2(World1Level1.EXTENSION_START + 5.0, 296)
+	for _frame: int in range(4):
+		await tree.physics_frame
+	var respawn: Vector2 = GameState.checkpoint
+	if respawn.x != byte.position.x:
+		errors.append("Byte activa el checkpoint anterior a la arena.")
+	await _enter(tree, byte, arena)
+	for enemy: EnemyBase in arena.active_enemies():
+		enemy.take_damage(enemy.health.max_health, Vector2.ZERO)
+	await tree.process_frame
+	if arena.wave_index != 1:
+		errors.append("El ensayo debe llegar a la segunda oleada antes de morir.")
+	byte.health.damage(byte.health.max_health)
+	GameState.retry()
+	await tree.scene_changed
+	level = tree.current_scene as World1Level1
+	byte = level.player
+	arena = level.extension.arenas[0]
+	if byte.position != respawn or byte.health.current != byte.health.max_health or arena.barriers_closed():
+		errors.append("Reintentar devuelve a Byte al checkpoint con las barreras abiertas.")
+	await _enter(tree, byte, arena)
+	if arena.wave_index != 0 or not arena.barriers_closed():
+		errors.append("Volver a entrar tras morir reinicia la primera oleada.")
+	GameState.playing = false
+	level.queue_free()
+	await tree.process_frame
