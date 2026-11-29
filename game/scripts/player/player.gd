@@ -249,9 +249,9 @@ func _physics_process(delta: float) -> void:
 	if is_equal_approx(velocity.x, combined_speed):
 		velocity.x -= push_x
 	if state == State.DASH and dash_left == 0.0:
-		# El impulso solo dura dash_duration. Al salir se recupera el
-		# movimiento normal; el último tick no se convierte en otro salto.
-		velocity = Vector2(clampf(velocity.x, -speed, speed), 0.0)
+		velocity.x = clampf(velocity.x, -speed, speed)
+		if dash_vector.y < 0.0:
+			velocity.y = 0.0
 	if global_position.y > 388:
 		pit_respawn()
 	if Input.is_action_pressed("shoot") and not shield_active and shoot_wait <= 0 and state != State.DEAD and hurt_left <= 0:

@@ -200,6 +200,7 @@ Validación final: import, inicio, cinco pruebas y 300 frames: exit=0, sin error
 - **Dash.** El impulso termina en el último fotograma del dash, con la velocidad
   horizontal limitada a la de carrera. Un dash ascendente iniciado en el suelo consume
   el dash aéreo. Así el impulso residual no permite saltarse los conductos.
+- **Fin del dash.** Solo el dash ascendente pone a cero la velocidad vertical al terminar. El descendente conserva la caída.
 - **Aéreos y equipo.** El dron de Phishing tiene 2 PV, un disparo dirigido y el tinte
   del mundo. El Bot DDoS existente vuela en los cinco mundos junto al dron. El HUD
   indica cómo cambiar de arma cuando hay dos equipadas. El Taller muestra la misma
