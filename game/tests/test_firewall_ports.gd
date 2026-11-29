@@ -50,7 +50,35 @@ func run(tree: SceneTree) -> PackedStringArray:
 			errors.append("F1: la apertura debe durar 1,6 s.")
 	boss.phase = 3
 	for step: int in range(3):
-		boss._phase_age = step * FirewallBoss.PORT_TIME + 0.01
+		if step > 0:
+			var switch_at: float = step * FirewallBoss.PORT_TIME
+			boss._phase_age = switch_at - 0.41
+			boss._update_ports()
+			if boss._port_warning:
+				errors.append("F3: el aviso no debe comenzar antes de los últimos 0,4 s.")
+			boss._phase_age = switch_at - 0.39
+			boss._update_ports()
+			if not boss._port_warning or boss._warning_y != LANES[step % 2] or boss._port_y != LANES[(step - 1) % 2]:
+				errors.append("F3: el aviso anuncia el siguiente carril con el hueco actual aún abierto.")
+			byte.position = Vector2(490, 296 if step == 1 else LANES[1])
+			byte.invulnerability = 0.0
+			var hp: float = byte.health.current
+			boss._wall_contact()
+			if byte.health.current != hp or byte.position.x != 490.0:
+				errors.append("F3: durante el aviso Byte puede seguir en el puerto que va a cerrar.")
+			boss._phase_age = switch_at + 0.01
+			boss._update_ports()
+			boss._wall_contact()
+			if byte.health.current != hp or byte.position.x + 5.0 >= boss._wall.position.x:
+				errors.append("F3: el cambio debe sacar a Byte del ladrillo sin quitarle PV.")
+			byte.position.x = 490.0
+			boss._phase_age = switch_at + 0.24
+			boss._update_ports()
+			boss._wall_contact()
+			if byte.health.current != hp or byte.position.x + 5.0 >= boss._wall.position.x:
+				errors.append("F3: el empuje sin daño debe seguir activo a los 0,24 s.")
+			byte.health.reset()
+		boss._phase_age = step * FirewallBoss.PORT_TIME + 0.26
 		boss._update_ports()
 		var lane: float = LANES[step % 2]
 		if boss.core.position.y != lane or boss.core.invulnerable:

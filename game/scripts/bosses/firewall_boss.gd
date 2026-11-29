@@ -24,6 +24,7 @@ const PORT_TIME: float = 1.2
 const INTRO_PORT_TIME: float = 1.6
 const PORT_CYCLE: float = 2.8
 const PORT_WARNING: float = 0.4
+const PORT_CONTACT_GRACE: float = 0.25
 const WALL_START: float = 480.0
 const WALL_LIMIT: float = 160.0
 const WALL_SPEED: float = 24.0
@@ -168,7 +169,10 @@ func _update_ports() -> void:
 			var socket: int = correct_port(floori(_phase_age / PORT_TIME))
 			_set_port(RuleBar.LANES_Y[2 - socket])
 		3:
-			_set_port(RuleBar.LANES_Y[floori(_phase_age / PORT_TIME) % 2])
+			var step: int = floori(_phase_age / PORT_TIME)
+			_warning_y = RuleBar.LANES_Y[(step + 1) % 2]
+			_port_warning = fposmod(_phase_age, PORT_TIME) >= PORT_TIME - PORT_WARNING
+			_set_port(RuleBar.LANES_Y[step % 2])
 
 func _set_port(y: float) -> void:
 	if _port_y == y:
@@ -255,6 +259,10 @@ func _wall_contact() -> void:
 		return
 	var safe_y: bool = _port_y >= 0.0 and absf(player.position.y - _port_y) + 7.0 <= PORT_SIZE / 2.0
 	if not safe_y or player.position.x + CONTACT_MARGIN >= _wall.position.x + WALL_DEPTH:
+		if _phase_age >= PORT_TIME and fposmod(_phase_age, PORT_TIME) < PORT_CONTACT_GRACE:
+			player.position.x = _wall.position.x - CONTACT_MARGIN - 1.0
+			player.velocity.x = minf(player.velocity.x, 0.0)
+			return
 		player.take_damage(1.0, Vector2(_wall.position.x + WALL_DEPTH, player.position.y))
 
 func take_damage(amount: float, _origin: Vector2) -> void:

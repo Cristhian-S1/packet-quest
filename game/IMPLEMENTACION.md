@@ -189,6 +189,7 @@ Validación final: import, inicio, cinco pruebas y 300 frames: exit=0, sin error
   y 0,4 s de aviso. F3 alterna bajo y medio cada 1,2 s y el hueco seguro se mueve
   con el puerto. El núcleo mide 48 × 64 px. El puerto abierto siempre tiene un
   contorno claro y solo pulsa el halo si los destellos están activados.
+- **Cambio de puerto en F3.** El siguiente carril se anuncia 0,4 s antes del cambio. Durante los primeros 0,25 s, el muro solo expulsa a Byte del ladrillo.
 - **Curación y reintento.** Cada checkpoint cura 1 PV en su primera activación.
   Las cuarentenas necesitan dos oleadas y dejan 1 PV como recogible. El estado
   de las cuarentenas superadas y las reparaciones recogidas vive en el recorrido.
