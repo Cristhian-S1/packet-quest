@@ -34,6 +34,10 @@ func _test_player(tree: SceneTree) -> void:
 	player.position = Vector2(100, 100)
 	stage.add_child(player)
 	tree.root.add_child(stage)
+	var hud: PacketHUD = preload("res://scenes/ui/HUD.tscn").instantiate() as PacketHUD
+	stage.add_child(hud)
+	var workshop: PacketScreen = preload("res://scenes/ui/Workshop.tscn").instantiate() as PacketScreen
+	stage.add_child(workshop)
 	await tree.process_frame
 	# test_player_falls_back_to_packet
 	var invalid: Dictionary = SaveManager.defaults()
@@ -43,8 +47,15 @@ func _test_player(tree: SceneTree) -> void:
 	# test_swap_with_single_weapon
 	player.swap_weapon()
 	check(player.weapon_index == 0, "swap con una sola arma no cambia")
+	hud._process(0.0)
+	check(not ("cambia" in hud.info.text), "el HUD oculta la ayuda con una sola arma")
 	# test_swap_two_weapons
 	player.apply_progression(_data(2, [&"triple"]))
+	hud._process(0.0)
+	var key: String = InputLabels.for_action(&"swap_weapon")
+	check(("%s cambia" % key) in hud.info.text, "el HUD muestra la tecla con dos armas")
+	var hint: Label = workshop.find_child("WeaponSwapHint", true, false) as Label
+	check(hint != null and ("cámbialas con %s" % key) in hint.text, "el Taller enseña cómo alternar armas")
 	player.swap_weapon()
 	check(player.current_weapon().id == &"triple", "swap a triple")
 	player.swap_weapon()

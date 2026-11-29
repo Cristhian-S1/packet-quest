@@ -17,10 +17,13 @@ func _ready() -> void:
 		row.focus_entered.connect(_describe.bind(item))
 		row.mouse_entered.connect(_describe.bind(item))
 		rows.append(row)
-	description = PQStyle.label_at(panel, "", Vector2(120, 278), 11, PQStyle.EDGE)
+	description = PQStyle.label_at(panel, "", Vector2(120, 273), 11, PQStyle.EDGE)
 	description.size.x = 400
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	PQStyle.button(panel, "Volver al mapa", Vector2(208, 316), GameState.open_map)
+	var swap_hint: Label = InputLabels.label_at(panel, "Equipa 2 armas y cámbialas con %s durante el nivel",
+		[&"swap_weapon"], Vector2(120, 304), 11, PQStyle.CYAN)
+	swap_hint.name = &"WeaponSwapHint"
+	PQStyle.button(panel, "Volver al mapa", Vector2(208, 324), GameState.open_map)
 	_refresh()
 	if not rows.is_empty():
 		rows[0].grab_focus()
