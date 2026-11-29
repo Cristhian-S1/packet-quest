@@ -2,6 +2,8 @@ class_name PacketCheckpoint
 extends Area2D
 
 signal reached
+const CHECKPOINT_HEAL := 1.0
+
 @export var trigger_height: float = 40.0
 var active: bool = false
 
@@ -20,7 +22,7 @@ func _entered(body: Node2D) -> void:
 		return
 	active = true
 	GameState.checkpoint = global_position
-	(body as PacketPlayer).health.heal(3)
+	(body as PacketPlayer).health.heal(CHECKPOINT_HEAL)
 	Events.checkpoint_reached.emit(global_position)
 	reached.emit()
 	queue_redraw()
