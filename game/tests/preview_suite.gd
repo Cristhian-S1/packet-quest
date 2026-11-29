@@ -28,6 +28,58 @@ func capture_m15(scene_tree: SceneTree) -> void:
 		push_error("No se pudo guardar bossrush.png (%d)" % result)
 	tree.quit(0 if result == OK else 1)
 
+func capture_m16(scene_tree: SceneTree) -> void:
+	tree = scene_tree
+	GameState.playing = false
+	GameState.data = SaveManager.defaults()
+	GameState.checkpoint = Vector2(48, 296)
+	GameState.quarantine_rewards.clear()
+	var directory: String = ProjectSettings.globalize_path("res://../docs/capturas/m16").simplify_path()
+	if DirAccess.make_dir_recursive_absolute(directory) != OK:
+		tree.quit(1)
+		return
+	var failures: int = 0
+	for index: int in range(GameState.WORLDS.size()):
+		var packed: PackedScene = load(GameState.WORLDS[index]["level"]) as PackedScene
+		var level: Node2D = packed.instantiate() as Node2D
+		tree.root.add_child(level)
+		var byte: PacketPlayer = level.get("player") as PacketPlayer
+		var route: LevelExtension = level.get("extension") as LevelExtension
+		var section: LevelExtension.Section = route.sections[0]
+		byte.invulnerability = 10.0
+		match index:
+			0:
+				byte.position = route.arenas[0].position + Vector2(50, -8)
+			1:
+				byte.position = Vector2(section.gap.x - 37.0, 296)
+			2:
+				byte.position = Vector2(section.rule.position.x - 39.0, 296)
+				section.rule._age = 1.7
+			3:
+				byte.position = Vector2(section.vent.position.x, 292)
+			4:
+				byte.position = Vector2(section.gap.y + 21.0, 239)
+		byte.camera.reset_smoothing()
+		byte.camera.force_update_scroll()
+		var frames: int = 25 if index == 3 else 10
+		for _frame: int in range(frames):
+			await tree.physics_frame
+		if await snap("nivel-%d" % (index + 1), directory) != OK:
+			failures += 1
+		level.queue_free()
+		await tree.process_frame
+	var boss: FirewallBoss = preload("res://scenes/bosses/FirewallBoss.tscn").instantiate() as FirewallBoss
+	tree.root.add_child(boss)
+	boss.set_physics_process(false)
+	boss._physics_process(1.2)
+	boss._phase_age = 1.55
+	boss._update_ports()
+	boss.player.position.x = 368.0
+	boss.queue_redraw()
+	if await snap("firewall-puerto-bajo", directory) != OK:
+		failures += 1
+	tree.quit(0 if failures == 0 else 1)
+
 func capture_options(scene_tree: SceneTree) -> void:
 	tree = scene_tree
 	GameState.data = SaveManager.defaults()

@@ -26,7 +26,7 @@ Desde M8, `GameState` tiene `WORLDS: Array[Dictionary]` y `current_world`; `win(
 
 ## 2 · Nivel 3-1 "Muro de reglas" (`World3Level1.tscn`)
 
-3040×360 px, suelo base en y = 304, paleta interior de firewall (muros rojos `#FF3355`, fondo
+4560 × 360 px, suelo base en y = 304, paleta interior de firewall (muros rojos `#FF3355`, fondo
 rojo oscuro `#2A0F3A`, franjas de advertencia ámbar).
 
 | Sección | Rango X | Contenido |
@@ -36,9 +36,13 @@ rojo oscuro `#2A0F3A`, franjas de advertencia ámbar).
 | S3 Combate | 1280–1920 | 2 `ArmoredWorm`, 2 `ArmoredPopUp`, 1 `PortLaser` |
 | Checkpoint | 1920 | |
 | S4 Mezcla | 1920–2400 | 1 `RuleBar` + 2 plataformas + 1 `ArmoredPopUp` |
-| P Puzle | 2400–3040 | Checkpoint al entrar; `FirewallPuzzle`; compuerta en x = 3040 → jefe |
+| M16 Control de puertos | 2400–3920 | Dos cuarentenas y tres tramos con un puerto sólido de 304 px, una barra de reglas, un chip en y = 256 y patrullas |
+| P Puzle | 3920–4560 | Checkpoint al entrar y `FirewallPuzzle`. Compuerta en x = 4560 hacia el Firewall |
 
-Núcleos de datos: 2 (`w3_core_a` visible en S2, `w3_core_b` oculto sobre la última plataforma de S4).
+Los puertos nuevos están en x = 2752, 3078 y 3660. Las cuarentenas ocupan 2424–2648
+y 3320–3544. Los checkpoints están en x = 1920, 2405, 3306 y 3920. Antes del puzle
+hay 18 enemigos terrestres y 14 aéreos. `w3_core_a` sigue en S2 y `w3_core_b` se
+oculta sobre el chip de la segunda barra nueva.
 
 ### PortLaser (`scripts/objects/port_laser.gd`)
 
@@ -48,6 +52,8 @@ Núcleos de datos: 2 (`w3_core_a` visible en S2, `w3_core_b` oculto sobre la úl
   parpadea para avisar de que va a cerrarse; todavía no hace daño). Estado inicial configurable (`phase_offset`).
 - Función pura testeable: `static func state_at(t: float) -> StringName` devuelve `&"blocked"`,
   `&"open"` o `&"warning"` (periodo 3,0 s: 0–1,6 bloqueado, 1,6–2,5 abierto, 2,5–3,0 aviso).
+- Los tres puertos nuevos usan `blocks_passage` y una altura de 304 px. El marco deja cruzar
+  en verde. Si cambia de estado mientras Byte ocupa el marco, el cierre espera a que termine el cruce.
 
 ### RuleBar (`scripts/objects/rule_bar.gd`)
 
@@ -106,23 +112,25 @@ Lógica pura en `scripts/puzzles/firewall_filter.gd` (`class_name FirewallFilter
 ## 5 · Jefe Firewall Corrupto (`scripts/bosses/firewall_boss.gd`, `FirewallBoss.tscn`)
 
 Arena fija de 640×360, suelo en y = 304. El **muro de reglas** ocupa el lado derecho (x 480–640); su
-**núcleo** es una `Hurtbox` de 48×48 (`homing_target = true`, capa 3 `enemy`) detrás del muro. **120 PV**.
-El muro se construye con `StageBuilder.platform` (capa 1) en tramos, dejando un hueco de 48×48 en el puerto abierto.
+**núcleo** es una `Hurtbox` de 48 × 64 px (`homing_target = true`, capa 3 `enemy`) detrás del muro. **120 PV**.
+El muro usa `StageBuilder.platform` (capa 1) y reserva una abertura de 48 px de alto, recortada al tocar el suelo.
 
 La arena tiene 2 plataformas-chip de 80 px con el borde superior en y = 256, en x 96–176 y 272–352, para
 alcanzar los carriles altos de las reglas.
 
 **Puertos** (cómo se daña): el muro tiene 3 puertos en (520, 184), (520, 240) y (520, 288) (alto/medio/bajo,
-los mismos carriles `LANES_Y`, alcanzables disparando en horizontal o en diagonal hacia arriba). El núcleo solo
+los mismos carriles `LANES_Y`). El bajo se alcanza disparando desde el suelo, el medio desde
+los chips en y = 256 y el alto saltando desde un chip o apuntando hacia arriba. El núcleo solo
 es dañable cuando un puerto está abierto (`core.invulnerable = false`); con todos cerrados, `invulnerable = true`.
-El resto del muro absorbe las balas de Byte (capa 1 `world`).
+El resto del muro absorbe las balas de Byte (capa 1 `world`). El puerto abierto lleva un contorno
+claro con halo pulsante. Al reducir destellos queda el contorno fijo.
 
 | | F1 "Reglas de bloqueo" (100–70 %) | F2 "Puertos abiertos" (70–40 %) | F3 "El muro avanza" (40–0 %) |
 |---|---|---|---|
 | Ataque A | **Reglas de bloqueo:** una regla vertical (16×360 px) barre de derecha a izquierda a **140 px/s** con un **hueco de 64 px** centrado en uno de los 3 carriles `LANES_Y` (y = 288, 240, 184). Aviso **0,7 s**: la franja del hueco parpadea en blanco. Una regla cada **2,2 s**. | Igual, a **170 px/s**, con **2 huecos** en dos alturas distintas. | Igual que F2, cada **1,6 s**, 1 hueco. |
 | Ataque B | — | **Láser de puerto:** desde el puerto abierto sale un láser horizontal a la altura de Byte, activo **0,45 s**. Aviso **0,8 s**: línea discontinua roja. | — |
 | Ataque C | — | — | **Avance del muro:** el frente del muro empieza en x = 480 y avanza hacia Byte a **24 px/s**. Cada bala que golpea un ladrillo-regla lo retrocede **8 px**, sin pasar de x = 480. Nunca avanza más allá de x = 160 (Byte siempre conserva 160 px). El contacto con el muro quita 1 PV (con los i-frames normales). El núcleo se desplaza con el frente (x = frente + 40). |
-| Punto débil | Núcleo tras el puerto **central** (y = 176), abierto **1,2 s** cada **2,8 s** (aviso **0,4 s**: el marco parpadea en blanco). | Núcleo tras el puerto **indicado por color** (destello rojo/verde/azul = alto/medio/bajo); los 3 puertos se abren en secuencia **1,2 s** cada uno. | Núcleo expuesto de forma **permanente** en el puerto central; el resto del muro son reglas destructibles. |
+| Punto débil | Rota **bajo → medio → alto**. Abre **1,6 s** cada **2,8 s**, con **0,4 s** de aviso en el siguiente puerto. | Núcleo tras el puerto **indicado por color** (rojo/verde/azul = alto/medio/bajo). Los tres puertos se abren **1,2 s** cada uno. | Alterna **bajo ↔ medio** cada **1,2 s**. El hueco que protege del contacto sigue al puerto. |
 | Patrón | A, A, A… (apertura en paralelo), recuperación 1,0 s | B, A, B, A…, recuperación 0,8 s | C continuo + A cada 1,6 s, recuperación 0,8 s |
 
 Funciones puras testeables: `static func phase_for(hp_ratio: float) -> int` (1, 2 o 3),
@@ -131,7 +139,8 @@ Funciones puras testeables: `static func phase_for(hp_ratio: float) -> int` (1, 
 `static func wall_x(elapsed: float, hits: int) -> float` = `clampf(480.0 - 24.0 * elapsed + 8.0 * hits, 160.0, 480.0)`
 (`elapsed` = segundos en F3 sin contar pausas).
 
-Al vencerlo: `GameState.win()` (desbloquea el Mundo 4 en el mapa, que seguirá como PRÓXIMAMENTE).
+`test_firewall_ports.gd` midió **28,23 s** desde la entrada hasta el último impacto con
+120 disparos de Paquete, puntería ideal y pasos de 60 Hz. La victoria desbloquea Servidor.
 
 ## 6 · Pruebas obligatorias (TDD: prueba roja → código → verde)
 

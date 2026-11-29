@@ -13,7 +13,7 @@ $godot = 'C:/Users/alumnos.LAPTOP-LGABPBVS/AppData/Local/Microsoft/WinGet/Packag
 & $godot --path game
 ```
 
-Recorre S1–S4, conecta la ruta de tres nodos y cruza la compuerta. Derrota al Router y recoge el núcleo ámbar para guardar y mostrar la victoria. El checkpoint de la arena permite reintentar directamente el jefe. Los checkpoints recuperan la vida; el vacío resta un PV y devuelve a la última plataforma segura.
+Recorre Red Local, supera sus cuarentenas y conecta la ruta de tres nodos para entrar al Router. Derrota al jefe y recoge su núcleo ámbar para guardar la victoria. Los checkpoints curan 1 PV al activarlos por primera vez. Las cuarentenas dejan paquetes de reparación de 1 PV al terminar sus oleadas.
 
 ## Controles
 
@@ -35,6 +35,8 @@ El dash recorre 72 px en 0,18 s, protege durante 0,15 s y se recarga en 0,6 s. H
 En el puzle, E gira la flecha del nodo más cercano. El terminal verde **REINICIAR** restaura los tres nodos y cierra la puerta. La solución es **derecha, arriba, derecha**. El nodo superior se alcanza saltando; las pistas suaves se activan tras 60 segundos en la sala.
 
 ## Hitos y archivos
+
+Las dimensiones de la tabla describen los hitos originales. Los recorridos actuales se detallan en [Niveles](../docs/04-niveles.md).
 
 | Hito | Implementación |
 |---|---|
@@ -90,7 +92,7 @@ Capturas reproducibles con ventana y renderer real (se cierra automáticamente):
 
 `user://save.json` usa el esquema versión 1 de `07-modelos.md`, con escritura temporal y reemplazo. Un archivo ausente, JSON roto o estructura incompatible devuelve valores iniciales. Los núcleos tienen identificadores persistentes para impedir duplicarlos al reintentar. Los checkpoints permanecen durante la sesión; **Jugar** inicia el recorrido conservando núcleos, estadísticas y niveles completados.
 
-El nivel 1-1 mide **2720 px** (suelo y=304, alineado a la rejilla de 16 px); el jefe es una escena aparte y la compuerta/transición están en x=2720. Hay checkpoints en x=1760, x=2240 (entrada del puzle) y el inicio de la arena del jefe. Las plataformas del jefe están en y=256. La tercera plataforma de S2 forma un desembarco elevado para que el hueco enseñe salto + dash sin alterar los valores del jugador.
+El nivel 1-1 mide **4080 px**, con suelo en y = 304, sala de puzle en x = 3600 y jefe en una escena aparte. Las plataformas del Router están en y = 256. La tercera plataforma de S2 forma un desembarco elevado para enseñar salto y dash.
 
 Se han elegido los tiempos no fijados por el diseño: láser activo 0,45 s; estampida activa 0,84 s, paquetes cada 0,21 s; recuperación base 0,20 s, reducida un 20 % en F2. En F1 el anillo respeta tres segundos entre emisiones dentro de la precisión de un tick físico; F2 mantiene la secuencia A/C/B y sus avisos completos. Al cruzar 50 % durante ACTIVE se termina ese ataque antes de la transición.
 
@@ -108,7 +110,7 @@ No se ha hecho el playtest con cinco personas ni se certifican 60 FPS gráficos 
 
 Vence al Router Furioso y recoge su núcleo para desbloquear Wi-Fi. En el mapa, usa **← / →** con el foco en **Entrar** para elegir un mundo disponible. Usa **↓** para pasar a Taller y Menú.
 
-- **Zona de cobertura (2-1).** Las ondas empujan a Byte. Salta entre plataformas sin salir del alcance del router y busca los dos núcleos de datos. El foso es letal y el recorrido tiene dos puntos de restauración.
+- **Zona de cobertura (2-1).** Salta entre plataformas sin salir del alcance del router. Los tres fosos largos se cruzan con el impulso de la onda activa. Hay dos núcleos de datos.
 - **Spyware.** Se camufla como núcleo, se revela cuando te acercas y avisa antes de saltar. Puedes dispararle desde que se revela.
 - **Reparar cables.** Dispara a las piezas para girarlas. Ponte debajo de una pieza y salta para acertar en las filas superiores. Interactúa con **↻ Reiniciar** para restaurar la disposición original.
 - **Reina Wi-Fi.** Tiene 90 PV y tres fases. Acércate a un repetidor y pulsa **E** (o **Y / Triángulo**) para activar una cúpula durante tres segundos. Al vencer a la Reina, puedes seleccionar Firewall en el mapa.
@@ -150,7 +152,7 @@ bash tools/run-tests.sh --integration
 
 Vence al Firewall Corrupto, selecciona **Servidor** con **← / →** en el mapa y pulsa **Entrar**.
 
-- **Sala de servidores (4-1).** Las corrientes de aire elevan a Byte. Salta a los ascensores cuando bajen y espera a que suban para alcanzar los racks. Cruza el foso con salto y dash. Hay dos núcleos de datos y dos puntos de restauración.
+- **Sala de servidores (4-1).** Los ascensores y las corrientes verticales elevan a Byte a los racks. Salta con la corriente horizontal para cruzar el foso largo. Hay dos núcleos de datos.
 - **Troyano.** Sus portales generan Pop-ups mientras siga vivo. Acaba primero con el Troyano para cerrar el portal.
 - **Contraseñas lógicas.** Busca los cuatro pósteres y pulsa **E** (o **Y / Triángulo**) en cada ranura para cambiar su símbolo. Usa cada símbolo una vez. Cuando se abra la compuerta, sigue caminando hacia la derecha.
 - **Troyano Real.** Tiene 150 PV y tres fases. Dispara cuando el cofre esté abierto. En la segunda fase, elimina a los Pop-ups para extender la apertura. En la tercera, el destello cian identifica al cofre real al inicio del ciclo. La victoria desbloquea **Centro de datos** en el mapa.
@@ -168,7 +170,7 @@ bash tools/run-tests.sh --integration
 
 Vence al Troyano Real, selecciona **Centro de datos** en el mapa y pulsa **Entrar**.
 
-- **Centro de datos (5-1).** Usa las corrientes de aire para alcanzar la repisa alta. Cruza los apoyos de cobertura cerca del router, combina salto y dash entre los puertos y espera a que las nubes vuelvan a solidificarse. Busca un núcleo tras el hueco de los puertos y el otro sobre la última nube.
+- **Centro de datos (5-1).** Usa las corrientes de aire para alcanzar las repisas altas. Encadena cobertura, saltos con onda, nubes y láseres. Busca un núcleo tras el hueco de los puertos y el otro sobre la nube del segundo tramo mixto nuevo.
 - **Bot DDoS.** Las marcas rojas anticipan el abanico que apunta a Byte. Sus proyectiles son rosas.
 - **Prioridad de tráfico.** Pulsa **E** (o **Y / Triángulo**) en los interruptores de mayor a menor urgencia. Puedes usar **↺** para reiniciar. Cuando se abra la compuerta, camina hacia el extremo derecho.
 - **Malwarex.** Tiene 200 PV y cambia de fase al 75 %, 50 % y 25 %. Esquiva por los huecos de los cables y de la regla. En la tercera fase, conecta tres nodos para quitar los escudos. En la última, el suelo seguro queda a la izquierda.
@@ -190,3 +192,18 @@ La galería compara poses de Byte, avisos y derrotas de enemigos, todas las fase
 ```powershell
 & $godot --path game --fixed-fps 60 -s res://tests/capture_preview.gd -- --m13-after
 ```
+
+## M16 · Cuarentenas y recorrido ampliado
+
+Cada nivel crece un 50 % y tiene dos cuarentenas obligatorias y tres tramos nuevos. El dron
+de Phishing y el Bot DDoS patrullan los cinco mundos. Los puertos del Firewall rotan entre
+tres alturas en F1 y alternan bajo y medio en F3. El HUD muestra la tecla configurada para
+cambiar de arma al equipar dos en el Taller.
+
+```powershell
+bash tools/run-tests.sh --integration
+bash tools/run-e2e.sh
+& $godot --path game --fixed-fps 60 -s res://tests/capture_preview.gd -- --m16
+```
+
+[Capturas de M16](../docs/capturas/m16/)

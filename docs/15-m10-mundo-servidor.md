@@ -29,7 +29,7 @@ Desde M9, `GameState` tiene `WORLDS: Array[Dictionary]` y `current_world`; `win(
 
 ## 2 · Nivel 4-1 "Sala de servidores" (`World4Level1.tscn`)
 
-3200×360 px, suelo base en y = 304, paleta interior de servidor (racks `PQStyle.CHIP` sobre
+4800 × 360 px, suelo base en y = 304, paleta interior de servidor (racks `PQStyle.CHIP` sobre
 fondo `PQStyle.NIGHT`, LEDs cian `PQStyle.CYAN` y ámbar `PQStyle.AMBER`). Fondo con un nuevo
 `ServerBackdrop` (`scripts/levels/server_backdrop.gd`, export `width`) que dibuja racks
 verticales y LEDs que parpadean.
@@ -39,11 +39,15 @@ verticales y LEDs que parpadean.
 | S1 Ventiladores | 0–640 | Suelo plano, 2 `AirVent` (uno bajo una repisa con `w4_core_a`), letrero "Las corrientes de aire te elevan" |
 | S2 Ascensores | 640–1280 | 1 `DataElevator` que sube a un rack elevado (y = 176); caída segura al suelo al final |
 | S3 Combate | 1280–1920 | 2 `Trojan` con portales de Pop-ups, 1 foso de 96 px (salto + dash; caer = muerte) |
-| Checkpoint | 1920 | |
-| S4 Mezcla | 1920–2560 | 1 `DataElevator` + 1 `Trojan` + repisa con `w4_core_b` oculto |
-| P Puzle | 2560–3200 | Checkpoint al entrar; `PasswordPuzzle`; compuerta en x = 3200 → jefe |
+| Checkpoint | 1888 | Entre las patrullas de los Troyanos |
+| S4 Mezcla | 1920–2560 | 1 `DataElevator`, 1 `Trojan` y repisa |
+| M16 Conductos | 2560–4160 | Dos cuarentenas. Dos corrientes elevan sobre racks de 176 px y una horizontal cruza un foso de 264 px, con enemigos en el flujo |
+| P Puzle | 4160–4800 | Checkpoint al entrar y `PasswordPuzzle`. Compuerta en x = 4800 hacia Troyano Real |
 
-Núcleos de datos: 2 (`w4_core_a` visible en S1, `w4_core_b` oculto sobre la repisa de S4).
+Los racks nuevos empiezan en x = 2970 y 3932. El foso ocupa x = 3221–3485. Las cuarentenas
+ocupan x = 2584–2808 y 3534–3758. Los checkpoints están en x = 1888, 2565, 3520 y 4160.
+Antes del puzle hay 14 enemigos terrestres y 14 aéreos. `w4_core_a` sigue visible en S1
+y `w4_core_b` se oculta en lo alto del segundo rack nuevo.
 
 Coordenadas de construcción (todas sobre la rejilla de 16 px):
 
@@ -54,11 +58,13 @@ Coordenadas de construcción (todas sobre la rejilla de 16 px):
 - S3: suelo `x[1280, 1568]` y `x[1664, 1920]` (foso de 96 px entre 1568 y 1664, `fatal_pits`).
   2 `Trojan` en `(1400, 296)` y `(1800, 296)`.
 - S4: suelo `x[1920, 2560]`. 1 `Trojan` en `(2000, 296)`. `DataElevator` en centro `(2160, 280)`
-  (anchor 280, travel 64). Repisa `(2200, 176)` de 160×12 one-way con `w4_core_b` oculto en `(2280, 164)`.
-- Salida: la compuerta del puzle (`PacketDoor`) está en x = 3200, **sin muro sólido** detrás;
-  el suelo llega hasta x = 3200 y Byte la alcanza caminando (ver §6).
+  (anchor 280, travel 64). Repisa unidireccional de 160 × 12 px en `(2200, 176)`.
+- La compuerta del puzle (`PacketDoor`) está en x = 4800 y Byte la alcanza caminando por el suelo.
 
 ### AirVent (`scripts/objects/air_vent.gd`)
+
+Las columnas nuevas miden 88 × 208 px y elevan a Byte a 280 px/s en la parte activa.
+El conducto horizontal usa `push_up = 0` y `push_right = 270` para sumar velocidad al salto.
 
 - `Area2D` rectangular (export `size`, por defecto 96×120) que ocupa una **columna de aire**
   desde el suelo (y = 304) hacia arriba; `position` es el centro. Mientras Byte está dentro y
@@ -205,9 +211,11 @@ regla de ≤ 60 px. `fatal_pits = true` convierte la caída en muerte.
 
 **S4 — repisa (y = 176).**
 Alcanzable con el `DataElevator` (216 → 176 = 40 px, igual que S2).
+Los racks de M16 tienen el borde superior en y = 128 y requieren la corriente vertical.
+La corriente horizontal permite cruzar 264 px entre apoyos.
 
 **Salida del nivel.**
-El suelo llega hasta x = 3200 y la compuerta del puzle (`PacketDoor`) es la única barrera; al
+El suelo llega hasta x = 4800 y la compuerta del puzle (`PacketDoor`) es la única barrera de salida. Al
 abrirse, su colisión se desactiva y Byte llega caminando a `player.x >= WIDTH` (sin muro
 sólido en la x de salida). Mismo patrón que `World2Level1` (`puzzle.is_solved` +
 `global_position.x >= WIDTH`).
