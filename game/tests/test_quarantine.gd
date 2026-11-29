@@ -97,6 +97,34 @@ func _retry_in_level(tree: SceneTree, errors: PackedStringArray) -> void:
 	await _enter(tree, byte, arena)
 	if arena.wave_index != 0 or not arena.barriers_closed():
 		errors.append("Volver a entrar tras morir reinicia la primera oleada.")
+	for wave: int in range(2):
+		if arena.wave_index != wave or arena.active_enemies().is_empty():
+			errors.append("La cuarentena del nivel debe iniciar la oleada %d tras reintentar." % (wave + 1))
+		for enemy: EnemyBase in arena.active_enemies():
+			enemy.take_damage(enemy.health.max_health, Vector2.ZERO)
+		await tree.process_frame
+	var repair: RepairPacket = arena.get_node_or_null("RepairPacket") as RepairPacket
+	if repair == null:
+		errors.append("La cuarentena del nivel debe soltar la reparación al completar ambas oleadas.")
+	else:
+		byte.health.damage(byte.health.current)
+		repair._collect(byte)
+		if byte.health.current != 0.0 or repair.is_queued_for_deletion() or GameState.quarantine_rewards.get(arena.arena_id, true):
+			errors.append("Byte muerto no recoge el paquete, no cura y deja pendiente la recompensa.")
+		GameState.retry()
+		await tree.scene_changed
+		level = tree.current_scene as World1Level1
+		byte = level.player
+		arena = level.extension.arenas[0]
+		repair = arena.get_node_or_null("RepairPacket") as RepairPacket
+		if not arena.cleared or arena.barriers_closed() or repair == null:
+			errors.append("Reintentar tras limpiar la arena repone el paquete pendiente con las barreras abiertas.")
+		else:
+			byte.health.current = 1.0
+			repair._collect(byte)
+			repair._collect(byte)
+			if byte.health.current != 2.0 or not repair.is_queued_for_deletion():
+				errors.append("Dos recogidas en el mismo fotograma curan exactamente un PV y retiran el paquete.")
 	GameState.playing = false
 	level.queue_free()
 	await tree.process_frame

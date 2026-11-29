@@ -33,7 +33,7 @@ func run(tree: SceneTree) -> PackedStringArray:
 			if node is QuarantineArena:
 				arenas += 1
 			if node is EnemyBase:
-				if node is BotDDoS or node is PhishingDrone:
+				if _is_airborne(node):
 					air += 1
 				else:
 					ground += 1
@@ -82,11 +82,18 @@ func _check_safe_positions(nodes: Array[Node], world: int, errors: PackedStringA
 		right = maxf(right, bank.y)
 	for node: Node in nodes:
 		if node is EnemyBase:
+			var spawn_solids: Array[Rect2] = solids
+			if node.get_parent() is QuarantineArena.Wave:
+				var arena: QuarantineArena = node.get_parent().get_parent() as QuarantineArena
+				spawn_solids = solids.duplicate()
+				for barrier: CollisionShape2D in arena._barriers:
+					if barrier.disabled:
+						spawn_solids.append(_shape_rect(barrier))
 			# Incluye las formas de las oleadas aún desactivadas. Los bordes en contacto con el piso son válidos.
 			for child: Node in node.get_children():
 				if child is CollisionShape2D and child.shape is RectangleShape2D:
 					var hitbox: Rect2 = _shape_rect(child)
-					for solid: Rect2 in solids:
+					for solid: Rect2 in spawn_solids:
 						if hitbox.intersects(solid):
 							errors.append("W%d: enemigo en %s solapa sólido %s." % [world, node.global_position, solid])
 			if not _is_airborne(node):
