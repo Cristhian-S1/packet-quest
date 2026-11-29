@@ -452,6 +452,13 @@ func _cross_combat_section(player: PacketPlayer) -> void:
 
 func _solve_cable_puzzle(world: World2Level1, player: PacketPlayer) -> void:
 	var puzzle: CablePuzzle = world.puzzle
+	# Los disparos del último salto pueden llegar a la cuadrícula antes que Byte.
+	await _move_to(player, puzzle.reset_node.global_position.x)
+	if not await pilot.wait_until(func() -> bool:
+		return not player.pool.player_bullets.any(func(bullet: Projectile) -> bool: return bullet.active), 240):
+		check(false, "quedan proyectiles del tramo al entrar al puzle de cables")
+		return
+	await pilot.tap(&"interact")
 	# Mismas siete rotaciones que la prueba unitaria del Mundo 2.
 	var shots: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 1),
 		Vector2i(1, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]

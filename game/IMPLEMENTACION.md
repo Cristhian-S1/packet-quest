@@ -214,3 +214,4 @@ Validación final: import, inicio, cinco pruebas y 300 frames: exit=0, sin error
   a los créditos, recoge las diez reparaciones y mantiene desactivada la asistencia.
   Las duraciones del bot se cuentan en fotogramas de física.
   [Capturas de Godot a 60 Hz](../docs/capturas/m16/).
+- **Bot de cables.** Deja terminar los disparos del tramo y usa el control de reinicio antes de girar las celdas.
