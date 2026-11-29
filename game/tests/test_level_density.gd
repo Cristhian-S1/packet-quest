@@ -17,6 +17,10 @@ func run(tree: SceneTree) -> PackedStringArray:
 		if growth < 0.4 or growth > 0.6:
 			errors.append("W%d: el ancho debe crecer entre 40 %% y 60 %%." % world)
 		var nodes: Array[Node] = level.find_children("*", "", true, false)
+		var extension: LevelExtension = level.get_node("LevelExtension") as LevelExtension
+		_check_safe_positions(nodes, world, errors)
+		if world >= 2:
+			_check_section_patrols(extension, nodes, world, errors)
 		var ground: int = 0
 		var air: int = 0
 		var arenas: int = 0
@@ -46,7 +50,127 @@ func run(tree: SceneTree) -> PackedStringArray:
 			% [world, BEFORE[world - 1], width, ground, air, arenas, required])
 		level.queue_free()
 		await tree.process_frame
+	await _check_gap_physics(tree, errors)
 	return errors
+
+func _check_safe_positions(nodes: Array[Node], world: int, errors: PackedStringArray) -> void:
+	var solids: Array[Rect2] = []
+	var banks: Array[Vector2] = []
+	var currents: Array[Rect2] = []
+	var hazards: Array[Rect2] = []
+	for node: Node in nodes:
+		if node is CollisionShape2D and node.get_parent() is PhysicsBody2D and not node.disabled:
+			var body: PhysicsBody2D = node.get_parent() as PhysicsBody2D
+			if (body.collision_layer & 1) == 0 or not node.shape is RectangleShape2D:
+				continue
+			var rect: Rect2 = _shape_rect(node)
+			solids.append(rect)
+			if body is ChipPlatform and not body.one_way and rect.end.y >= 360.0 and rect.position.y <= 304.0:
+				banks.append(Vector2(rect.position.x, rect.end.x))
+		elif node is AirVent or node is WaveZone:
+			currents.append(Rect2(node.global_position - node.size / 2.0, node.size))
+		elif node is PortLaser:
+			hazards.append(Rect2(node.global_position - Vector2(node.size.x / 2.0, node.size.y), node.size))
+		elif node is RuleBar:
+			hazards.append(Rect2(node.global_position - Vector2(RuleBar.SIZE.x / 2.0, 0), RuleBar.SIZE))
+	banks.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var pit_edges: Array[float] = []
+	var right: float = banks[0].y
+	for bank: Vector2 in banks:
+		if bank.x > right:
+			pit_edges.append_array([right, bank.x])
+		right = maxf(right, bank.y)
+	for node: Node in nodes:
+		if node is EnemyBase:
+			# Incluye las formas de las oleadas aún desactivadas. Los bordes en contacto con el piso son válidos.
+			for child: Node in node.get_children():
+				if child is CollisionShape2D and child.shape is RectangleShape2D:
+					var hitbox: Rect2 = _shape_rect(child)
+					for solid: Rect2 in solids:
+						if hitbox.intersects(solid):
+							errors.append("W%d: enemigo en %s solapa sólido %s." % [world, node.global_position, solid])
+			if not _is_airborne(node):
+				for edge: float in pit_edges:
+					if absf(node.global_position.x - edge) < 48.0:
+						errors.append("W%d: terrestre en %s a menos de 48 px del borde x=%.0f." % [world, node.global_position, edge])
+		elif node is PacketCheckpoint:
+			var respawn: Rect2 = Rect2(node.global_position - Vector2(5, 7), Vector2(10, 14))
+			for current: Rect2 in currents:
+				if current.intersects(respawn):
+					errors.append("W%d: checkpoint en %s dentro de una corriente." % [world, node.global_position])
+			for hazard: Rect2 in hazards:
+				var separation: Vector2 = (hazard.position - respawn.end).max(respawn.position - hazard.end)
+				if separation.max(Vector2.ZERO).length() < 32.0:
+					errors.append("W%d: checkpoint en %s a menos de 32 px del peligro %s." % [world, node.global_position, hazard])
+
+func _shape_rect(collision: CollisionShape2D) -> Rect2:
+	var size: Vector2 = (collision.shape as RectangleShape2D).size
+	return collision.global_transform * Rect2(-size / 2.0, size)
+
+func _is_airborne(enemy: EnemyBase) -> bool:
+	return enemy is BotDDoS or enemy is PhishingDrone
+
+func _check_section_patrols(extension: LevelExtension, nodes: Array[Node], world: int, errors: PackedStringArray) -> void:
+	for section: LevelExtension.Section in extension.sections:
+		var patrol: bool = false
+		for node: Node in nodes:
+			if node is EnemyBase and _is_airborne(node) and node.get_parent() == extension:
+				var x: float = node.global_position.x
+				if x >= section.start and x < section.finish:
+					patrol = true
+					break
+		if not patrol:
+			errors.append("W%d: tramo en x=%.0f sin patrulla aérea fuera de las arenas." % [world, section.start])
+
+func _check_gap_physics(tree: SceneTree, errors: PackedStringArray) -> void:
+	for world: int in [2, 4, 5]:
+		var scene: PackedScene = load("res://scenes/levels/World%dLevel1.tscn" % world)
+		for dash_frame: int in [5, 18, 34]:
+			GameState.checkpoint = Vector2(48, 296)
+			var level: Node2D = scene.instantiate() as Node2D
+			tree.root.add_child(level)
+			var extension: LevelExtension = level.get_node("LevelExtension") as LevelExtension
+			var section: LevelExtension.Section = extension.sections[1]
+			var byte: PacketPlayer = level.get("player") as PacketPlayer
+			for node: Node in level.find_children("*", "", true, false):
+				if node is WaveZone:
+					node.push = 0.0
+				elif node is AirVent:
+					node.push_up = 0.0
+					node.push_right = 0.0
+			byte.position = Vector2(section.gap.x - 1.0, 296)
+			byte.dash_distance = PacketPlayer.LONG_DASH_DISTANCE
+			byte.invulnerability = INF
+			for _frame: int in range(8):
+				await tree.physics_frame
+			if not byte.is_on_floor():
+				errors.append("W%d: el ensayo debe despegar del borde del foso." % world)
+			byte.velocity.x = byte.speed
+			Input.action_press(&"move_right")
+			Input.action_press(&"jump")
+			var dashed: bool = false
+			var farthest: float = byte.position.x
+			var highest: float = byte.position.y
+			for frame: int in range(90):
+				if frame == dash_frame:
+					Input.action_press(&"dash")
+				await tree.physics_frame
+				if frame == dash_frame + 1:
+					Input.action_release(&"dash")
+				dashed = dashed or byte.state == PacketPlayer.State.DASH
+				farthest = maxf(farthest, byte.position.x)
+				highest = minf(highest, byte.position.y)
+				if byte.position.y >= 350.0 or farthest >= section.gap.y:
+					break
+			Input.action_release(&"move_right")
+			Input.action_release(&"jump")
+			Input.action_release(&"dash")
+			if not dashed or highest > 280.0 or farthest >= section.gap.y:
+				errors.append("W%d: el salto con dash (fotograma %d) debe quedarse antes de x=%.0f sin empuje, llegó a x=%.1f."
+					% [world, dash_frame, section.gap.y, farthest])
+			byte.set_physics_process(false)
+			level.queue_free()
+			await level.tree_exited
 
 func _mandatory_sections(level: Node2D, byte: PacketPlayer, world: int) -> int:
 	var extension: LevelExtension = level.get_node_or_null("LevelExtension") as LevelExtension

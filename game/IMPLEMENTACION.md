@@ -194,10 +194,14 @@ Validación final: import, inicio, cinco pruebas y 300 frames: exit=0, sin error
   Las cuarentenas necesitan dos oleadas y dejan 1 PV como recogible. El estado
   de las cuarentenas superadas y las reparaciones recogidas vive en el recorrido.
   El reintento reconstruye las oleadas pendientes y devuelve a Byte al checkpoint.
-- **Recorrido.** Las cinco ampliaciones añaden 50 % al ancho entre el tramo original
+- **Recorrido.** Las cinco ampliaciones añaden entre 50 % y 57,5 % al ancho entre el tramo original
   y la sala de puzle. Hay dos cuarentenas y tres pasos obligatorios nuevos por nivel.
   Los apoyos, corrientes, láseres y enemigos se prueban con entradas reales.
   El progreso de derrota usa la salida actual y se conservan los nueve núcleos de nivel.
+- **Drones del rack (W4).** Los drones de los tramos 0 y 2 patrullan por encima del saliente incluso al bajar en su oscilación.
+- **PopUps y fosos.** W2 ensancha sus orillas y ubica los PopUps a 60 px del borde de llegada. W4 adelanta su foso para despejar la llegada.
+- **Salientes de W1.** Los PopUps quedan sobre la superficie de la plataforma de llegada.
+- **Checkpoints seguros.** El primer checkpoint nuevo de W2 sale de la onda. El segundo de W5 queda antes de la corriente. Ese checkpoint y el del puzle dejan al menos 32 px libres entre Byte y el láser.
 - **Dash.** El impulso termina en el último fotograma del dash, con la velocidad
   horizontal limitada a la de carrera. Un dash ascendente iniciado en el suelo consume
   el dash aéreo. Así el impulso residual no permite saltarse los conductos.

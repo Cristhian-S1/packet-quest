@@ -1,7 +1,7 @@
 class_name World2Level1
 extends Node2D
 
-const WIDTH: int = 4320
+const WIDTH: int = 4536
 const FLOOR: float = 304.0
 const PIT_LEFT: float = 800.0
 const PIT_RIGHT: float = 1040.0

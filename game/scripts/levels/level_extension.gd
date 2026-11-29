@@ -33,11 +33,14 @@ func _build(world: int, start: float, puzzle: float, end: float) -> void:
 	var last: float = second_gate + ARENA_WIDTH + 24.0
 	_add_arena(world, 1, start + 24.0)
 	_add_arena(world, 2, second_gate)
-	_add_checkpoint(start + 5.0)
-	_add_checkpoint(second_gate - 14.0)
+	_add_checkpoint(start + (28.0 if world == 2 else 5.0))
 	_add_section(world, 0, first, first + span)
 	_add_section(world, 1, first + span, first + 2.0 * span)
 	_add_section(world, 2, last, puzzle - 24.0)
+	if world == 5:
+		_add_checkpoint(sections[1].gap.y + 15.0, FLOOR)
+	else:
+		_add_checkpoint(second_gate - 14.0)
 	var floor_start: float = start
 	for section: Section in sections:
 		if section.gap == Vector2.ZERO:
@@ -50,9 +53,10 @@ func _build(world: int, start: float, puzzle: float, end: float) -> void:
 func _floor(left: float, right: float) -> void:
 	StageBuilder.platform(self, Vector2(left, FLOOR), Vector2(right - left, 56))
 
-func _add_checkpoint(x: float) -> void:
+func _add_checkpoint(x: float, trigger_height: float = 40.0) -> void:
 	var checkpoint: PacketCheckpoint = PacketCheckpoint.new()
 	checkpoint.position = Vector2(x, 296)
+	checkpoint.trigger_height = trigger_height
 	add_child(checkpoint)
 
 func _add_arena(world: int, number: int, x: float) -> void:
@@ -99,7 +103,7 @@ func _add_section(world: int, index: int, start: float, finish: float) -> void:
 			_sign("Puerto y barra de reglas", start, PQStyle.AMBER)
 		4:
 			if index == 1:
-				section.gap = Vector2(start + 48.0, start + 312.0)
+				section.gap = Vector2(start + 24.0, start + 288.0)
 				section.vent = _crossflow(section.gap)
 				_sign("Salta con la corriente", start, PQStyle.GREEN)
 			else:
@@ -116,7 +120,7 @@ func _add_section(world: int, index: int, start: float, finish: float) -> void:
 			section.cloud.position = Vector2(section.gap.y + 33.0, 270)
 			section.cloud.phase_offset = index * 0.7
 			add_child(section.cloud)
-			section.laser = _laser(section.gap.y + 74.0, index * 0.7, false)
+			section.laser = _laser(section.gap.y + 70.0, index * 0.7, false)
 			_sign("Onda, nube y puerto", start, PQStyle.MAGENTA)
 	_spawn_patrol(world, section)
 
@@ -124,13 +128,22 @@ func _spawn_patrol(world: int, section: Section) -> void:
 	var end: float = section.finish - 10.0
 	var lead: float = lerpf(section.start, end, 0.48)
 	var ground: PopUp = PopUp.new()
+	var ground_x: float = end if section.gap != Vector2.ZERO else lead
 	var y: float = 296.0
-	if world == 4 and section.ledge != null:
+	var rack: bool = world == 4 and section.ledge != null
+	if rack:
 		lead = section.ledge.position.x + 41.0
+		ground_x = lead
 		y = section.ledge.position.y - 8.0
-	var air_y: float = 186.0 if world in [2, 5] else (207.0 if y == 296.0 else 181.0)
-	add_child(_place(ground, Vector2(end if section.gap != Vector2.ZERO else lead, y)))
-	add_child(_place(PhishingDrone.new(), Vector2(lead, air_y)))
+	elif world == 1:
+		ground_x = section.ledge.position.x + section.ledge.size.x - 12.0
+		y = section.ledge.position.y - 8.0
+	elif world == 2:
+		ground_x = section.gap.y + 60.0
+	var air_y: float = 186.0 if world in [2, 5] else (181.0 if rack else 207.0)
+	var lead_y: float = section.ledge.position.y - 24.0 if rack else air_y
+	add_child(_place(ground, Vector2(ground_x, y)))
+	add_child(_place(PhishingDrone.new(), Vector2(lead, lead_y)))
 	if world > 1:
 		add_child(_place(PhishingDrone.new(), Vector2(end - 28.0, air_y - 12.0)))
 
