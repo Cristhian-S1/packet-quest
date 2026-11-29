@@ -17,12 +17,14 @@ const PHASE_NAMES: Array[String] = ["Reglas de bloqueo", "Puertos abiertos", "El
 const PHASE_COLORS: Array[Color] = [PQStyle.RED, PQStyle.BLUE, PQStyle.MAGENTA]
 const PORT_COLORS: Array[Color] = [PQStyle.RED, PQStyle.GREEN, PQStyle.BLUE]
 const FLOOR: float = 304.0
-const CENTER_PORT: float = 176.0
 const PORT_SIZE: float = 48.0
+const CORE_HEIGHT: float = PORT_SIZE + 16.0
 const PORT_NAMES: Array[String] = ["ALTO", "MEDIO", "BAJO"]
 const PORT_TIME: float = 1.2
+const INTRO_PORT_TIME: float = 1.6
 const PORT_CYCLE: float = 2.8
 const PORT_WARNING: float = 0.4
+const PORT_CONTACT_GRACE: float = 0.25
 const WALL_START: float = 480.0
 const WALL_LIMIT: float = 160.0
 const WALL_SPEED: float = 24.0
@@ -52,6 +54,7 @@ var _upper: FirewallBrick
 var _lower: FirewallBrick
 var _port_y: float = -1.0
 var _port_warning: bool = false
+var _warning_y: float = -1.0
 var _port_flash: float = 0.0
 var _restoration_origin: Vector2
 
@@ -110,13 +113,13 @@ func _build_wall() -> void:
 	_build_brick(WALL_DEPTH, 640.0 - WALL_START - WALL_DEPTH)
 	core = Hurtbox.new()
 	core.name = "Núcleo"
-	core.position = Vector2(CORE_DEPTH, CENTER_PORT)
+	core.position = Vector2(CORE_DEPTH, RuleBar.LANES_Y[0])
 	core.collision_layer = 0
 	core.collision_mask = 0
 	core.monitoring = false
 	core.homing_target = true
 	core.invulnerable = true
-	core.add_child(PQStyle.box_shape(Vector2.ONE * PORT_SIZE))
+	core.add_child(PQStyle.box_shape(Vector2(PORT_SIZE, CORE_HEIGHT)))
 	core.hit.connect(take_damage)
 	_wall.add_child(core)
 	core.hide()
@@ -157,14 +160,19 @@ func _update_ports() -> void:
 	match phase:
 		1:
 			var cycle: float = fposmod(_phase_age, PORT_CYCLE)
-			var opens_at: float = PORT_CYCLE - PORT_TIME
+			var opens_at: float = PORT_CYCLE - INTRO_PORT_TIME
+			var lane: int = floori(_phase_age / PORT_CYCLE) % RuleBar.LANES_Y.size()
+			_warning_y = RuleBar.LANES_Y[lane]
 			_port_warning = cycle >= opens_at - PORT_WARNING and cycle < opens_at
-			_set_port(CENTER_PORT if cycle >= opens_at else -1.0)
+			_set_port(_warning_y if cycle >= opens_at else -1.0)
 		2:
 			var socket: int = correct_port(floori(_phase_age / PORT_TIME))
 			_set_port(RuleBar.LANES_Y[2 - socket])
 		3:
-			_set_port(CENTER_PORT)
+			var step: int = floori(_phase_age / PORT_TIME)
+			_warning_y = RuleBar.LANES_Y[(step + 1) % 2]
+			_port_warning = fposmod(_phase_age, PORT_TIME) >= PORT_TIME - PORT_WARNING
+			_set_port(RuleBar.LANES_Y[step % 2])
 
 func _set_port(y: float) -> void:
 	if _port_y == y:
@@ -249,8 +257,12 @@ func _wall_contact() -> void:
 	const CONTACT_MARGIN: float = 6.0
 	if player.position.x + CONTACT_MARGIN < _wall.position.x:
 		return
-	var safe_y: bool = absf(player.position.y - CENTER_PORT) + 7.0 <= PORT_SIZE / 2.0
+	var safe_y: bool = _port_y >= 0.0 and absf(player.position.y - _port_y) + 7.0 <= PORT_SIZE / 2.0
 	if not safe_y or player.position.x + CONTACT_MARGIN >= _wall.position.x + WALL_DEPTH:
+		if _phase_age >= PORT_TIME and fposmod(_phase_age, PORT_TIME) < PORT_CONTACT_GRACE:
+			player.position.x = _wall.position.x - CONTACT_MARGIN - 1.0
+			player.velocity.x = minf(player.velocity.x, 0.0)
+			return
 		player.take_damage(1.0, Vector2(_wall.position.x + WALL_DEPTH, player.position.y))
 
 func take_damage(amount: float, _origin: Vector2) -> void:
@@ -293,7 +305,7 @@ func _clear_attacks() -> void:
 func _defeat() -> void:
 	_state = State.DEFEATED
 	_timer = 0.8
-	var origin: Vector2 = _wall.to_global(Vector2(14, _port_y if _port_y >= 0.0 else CENTER_PORT))
+	var origin: Vector2 = _wall.to_global(Vector2(14, core.position.y))
 	_restoration_origin = to_local(origin)
 	_set_port(-1.0)
 	_clear_attacks()
@@ -329,21 +341,23 @@ func _draw_ports() -> void:
 	var front: float = _wall.position.x
 	var phase_ink: Color = PHASE_COLORS[phase - 1]
 	for index: int in range(PORT_NAMES.size()):
-		var y: float = CENTER_PORT if phase != 2 and index == 0 else RuleBar.LANES_Y[2 - index]
+		var y: float = RuleBar.LANES_Y[2 - index]
 		var active: bool = y == _port_y
 		var tint: Color = PORT_COLORS[index] if phase == 2 else PQStyle.AMBER
 		if not active:
 			tint = Color(tint, 0.42)
-		if index == 0 and _port_warning:
+		if y == _warning_y and _port_warning:
 			tint = Color(PQStyle.RED, ArtMotion.warning_strength(_phase_age, GameState.reduce_flashes))
 		var height: float = minf(PORT_SIZE, FLOOR - y + PORT_SIZE / 2.0)
 		var mouth: Rect2 = Rect2(front + CORE_DEPTH - PORT_SIZE / 2.0, y - PORT_SIZE / 2.0, PORT_SIZE, height)
 		if active:
 			draw_rect(Rect2(front, mouth.position.y, WALL_DEPTH, height), Color(PQStyle.NIGHT, 0.75))
 			_draw_core(Vector2(front + CORE_DEPTH, y), tint)
-		draw_rect(mouth, tint, false, 1.0)
-		var port_name: String = "CENTRAL" if phase != 2 and index == 0 else PORT_NAMES[index]
-		draw_string(ThemeDB.fallback_font, Vector2(front + 73, y + 4), port_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tint)
+			if not GameState.reduce_flashes:
+				draw_rect(mouth.grow(3.0), Color(tint, 0.35 + sin(_phase_age * 8.0) * 0.15), false, 2.0)
+		draw_rect(mouth, Color.WHITE if active else tint, false, 2.0 if active else 1.0)
+		draw_string(ThemeDB.fallback_font, Vector2(front + 73, y + 4), PORT_NAMES[index],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tint)
 	draw_rect(Rect2(front + 80, 86, 62, 48), PQStyle.NIGHT)
 	draw_rect(Rect2(front + 80, 86, 62, 48), phase_ink, false)
 	draw_string(ThemeDB.fallback_font, Vector2(front + 88, 102), "ESTADO", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, phase_ink)

@@ -46,9 +46,9 @@ y `enter_boss()` ya usan el mundo actual. Para cerrar el juego en el Mundo 5:
 
 ## 2 · Nivel 5-1 "Centro de datos" (`World5Level1.tscn`)
 
-3600×360 px, suelo base en y = 304, paleta de centro de datos con pasillos fríos (azul
+5400 × 360 px, suelo base en y = 304, paleta de centro de datos con pasillos fríos (azul
 `#0B1A2E`/`#1B3A5C`) y calientes (rojo `#2A0F3A`) alternos, franjas de advertencia ámbar y
-acentos cian. `EXIT_X = 3590` (la compuerta/muro final está en x = 3600; ver §7).
+acentos cian. `EXIT_X = 5390` y la compuerta final está en x = 5400.
 
 | Sección | Rango X | Contenido |
 |---|---|---|
@@ -58,10 +58,13 @@ acentos cian. `EXIT_X = 3590` (la compuerta/muro final está en x = 3600; ver §
 | S4 Combate | 1920–2560 | 1 `NetworkWorm`, 2 `PopUp`, 1 `Spyware`, 1 `Trojan`, 2 `BotDDoS` |
 | Checkpoint | 2560 | |
 | S5 Nubes | 2560–3040 | 3 `CloudPlatform` sobre un foso de 280 px (caer = muerte) + 1 `BotDDoS` + 1 `PortLaser` |
-| P Puzle | 3040–3600 | Checkpoint al entrar; `QoSPuzzle`; compuerta en x = 3600 → Malwarex |
+| M16 Tránsito mixto | 3040–4840 | Dos cuarentenas y tres tramos con cobertura al despegue, salto con onda sobre un foso de 264 px y un desembarco con nube, corriente y láser |
+| P Puzle | 4840–5400 | Checkpoint al entrar y `QoSPuzzle`. Compuerta en x = 5400 hacia Malwarex |
 
-Núcleos de datos: 2 (`w5_core_a` visible en S3, sobre la plataforma tras el hueco de 96 px;
-`w5_core_b` oculto en S5 sobre la última nube, se revela al acercarse, como `w2_core_b`).
+Los fosos de M16 ocupan x = 3362–3626, 3782–4046 y 4458–4722. Las cuarentenas ocupan
+x = 3064–3288 y 4148–4372. Los checkpoints están en x = 2560, 3045, 4134 y 4840.
+Antes del puzle hay 16 enemigos terrestres y 17 aéreos. `w5_core_a` sigue en S3 tras
+el hueco de 96 px. `w5_core_b` se revela sobre la nube de la segunda sección nueva.
 
 ### CloudPlatform (`scripts/objects/cloud_platform.gd`)
 
@@ -84,10 +87,10 @@ cada frame, lo que acelera a Byte sin límite; además duplicaba el objeto de M1
 
 ### Reuso de objetos de mundos anteriores
 
-- `WaveZone` (`objects/wave_zone.gd`) empuja en horizontal; sin cambios.
-- `CoveragePlatform` (`objects/coverage_platform.gd`) y su `is_covered`; sin cambios.
-- `PortLaser` (`objects/port_laser.gd`, de M9) y su `state_at`; sin cambios.
-- `RuleBar`/reglas con hueco solo aparecen en la arena de Malwarex (§5), no en el nivel.
+- `WaveZone` empuja en horizontal a 330 px/s en los tres fosos nuevos.
+- `CoveragePlatform` estabiliza el apoyo antes de cada borde si Byte se acerca al router.
+- `CloudPlatform`, `AirVent` y `PortLaser` se combinan en las tres orillas de llegada.
+- Las barras con hueco aparecen en la arena de Malwarex (§5).
 
 ## 3 · Enemigos: Bot DDoS y mezcla de mundos
 
@@ -222,10 +225,9 @@ Valores de `player.gd` (no cambiar): `jump_speed = 330`, `gravity = 900`, `fall_
    Alcance horizontal del salto ≈ 150 × 0,6 = **90 px**. Pico del salto: pies en y = 304 − 60,5 =
    243,5 y cabeza en 243,5 − 14 = 229,5.
 2. **Dash.** 72 px con 0,15 s de i-frames. Salto + dash = 90 + 72 = **162 px**.
-3. **Huecos.** Todo hueco del nivel es ≤ 96 px (el de S3 es exactamente 96 px): salto solo (90 px)
-   no llega, salto + dash (162 px) sí. Los fosos de cobertura (240 px) y de nubes (280 px) **no son
-   huecos a saltar**: se cruzan por `CoveragePlatform`/`CloudPlatform` con separación entre apoyos
-   ≤ 96 px (en S2: 4 apoyos a ~64 px; en S5: 3 nubes a ~70 px).
+3. **Huecos.** El original de S3 mide 96 px y admite salto y dash. Los fosos originales de
+   cobertura (240 px) y nubes (280 px) se cruzan por apoyos separados por menos de 96 px.
+   Los tres huecos de 264 px de M16 requieren el impulso de la onda.
 4. **Regla de 60 px.** Toda superficie pisable está a ≤ 60 px por encima de otra alcanzable: una
    plataforma a y = 256 (48 px sobre el suelo) se alcanza con salto (60,5 px). La plataforma de S1
    a y = 184 (120 px) **no** se salta: se alcanza con el `AirVent` (sube hasta 152 px sobre el suelo, ver §15-6
@@ -238,8 +240,8 @@ Valores de `player.gd` (no cambiar): `jump_speed = 330`, `gravity = 900`, `fall_
    pie (290–304): **no alcanza a Byte de pie**. Por eso las ondas usan `WAVE_LANES` = 296/256/216:
    la baja (296) obliga a saltar (pico de pies 243,5 < 296), la media y la alta no tocan a Byte de
    pie; `wave_lanes()` nunca empareja baja + media, así siempre hay un carril seguro.
-7. **Salida caminando.** `EXIT_X = 3590 = WIDTH − 10`; el muro/compuerta está en x = 3600 y no hay
-   muro sólido en la x de salida (mismo patrón que `World1Level1.EXIT_X = 2710`).
+7. **Salida caminando.** `EXIT_X = 5390 = WIDTH − 10` y la compuerta está en x = 5400.
+   El umbral queda antes del borde sólido, como en Red Local.
 8. **F4.** El borrado deja 2 plataformas permanentes en y = 256 (x 96–176 y 272–352) alcanzables
    desde el suelo antes de que desaparezca su columna; `erased_columns` borra de derecha a izquierda
    y nunca más de 6 columnas: x 0–255 siempre tiene suelo. Los cables de F2 bajan hasta y = 300

@@ -12,6 +12,7 @@ var hit_stop_frames: int = 0
 var death_shown: bool = false
 var _stopping: bool = false
 var _pause_key: String
+var _swap_key: String
 var _rush_clock: Label
 
 func _ready() -> void:
@@ -23,7 +24,7 @@ func _ready() -> void:
 	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	canvas.draw.connect(_draw_hud)
 	add_child(canvas)
-	info = PQStyle.label_at(canvas, "", Vector2(384, 12), 11, PQStyle.EDGE)
+	info = PQStyle.label_at(canvas, "", Vector2(384, 4), 11, PQStyle.EDGE)
 	if GameState.boss_rush_active:
 		_rush_clock = PQStyle.label_at(canvas, "", Vector2(263, 3), 15, PQStyle.AMBER)
 		_rush_clock.name = "RushClock"
@@ -49,11 +50,13 @@ func _update_level_progress() -> void:
 func _process(delta: float) -> void:
 	canvas.queue_redraw()
 	var weapon_name: String = player.current_weapon().display_name.to_upper() if is_instance_valid(player) else "PAQUETE"
+	if is_instance_valid(player) and player.weapon_slots.size() >= 2:
+		weapon_name += "   ·   %s cambia" % _swap_key
 	if _rush_clock != null:
 		_rush_clock.text = StageStats.format_time(GameState.boss_rush_time)
-		info.text = "%s   ·   %s pausa" % [weapon_name, _pause_key]
+		info.text = "%s\n%s pausa" % [weapon_name, _pause_key]
 	else:
-		info.text = "%s   ·   NÚCLEOS %02d   ·   %s pausa" % [
+		info.text = "%s\nNÚCLEOS %02d   ·   %s pausa" % [
 			weapon_name, int(GameState.data.get("data_cores", 0)), _pause_key]
 	notice_time = maxf(0, notice_time - delta)
 	notice.visible = notice_time > 0
@@ -66,6 +69,7 @@ func _process(delta: float) -> void:
 func _settings_changed(key: String) -> void:
 	if key.is_empty() or key == "bindings":
 		_pause_key = InputLabels.for_action(&"pause")
+		_swap_key = InputLabels.for_action(&"swap_weapon")
 
 func _draw_hud() -> void:
 	canvas.draw_rect(Rect2(0, 0, 640, 42), Color(PQStyle.NIGHT, 0.96))

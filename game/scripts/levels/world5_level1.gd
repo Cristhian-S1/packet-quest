@@ -1,20 +1,22 @@
 class_name World5Level1
 extends Node2D
 
-const WIDTH: int = 3600
-const EXIT_X: float = 3590.0
+const WIDTH: int = 5400
+const EXIT_X: float = WIDTH - 10.0
 const FLOOR: float = 304.0
 const COVERAGE_PIT: Vector2 = Vector2(800, 1040)
 const PORT_PIT: Vector2 = Vector2(1600, 1696)
 const CLOUD_PIT: Vector2 = Vector2(2640, 2920)
 const ROUTER_POSITION: Vector2 = Vector2(920, 270)
-const PUZZLE_START: float = 3040.0
+const EXTENSION_START: float = 3040.0
+const PUZZLE_START: float = WIDTH - 560.0
 const TROJAN: PackedScene = preload("res://scenes/enemies/Trojan.tscn")
 const SPYWARE: PackedScene = preload("res://scenes/enemies/Spyware.tscn")
 const BOT: PackedScene = preload("res://scenes/enemies/BotDDoS.tscn")
 const QOS: PackedScene = preload("res://scenes/puzzles/QoSPuzzle.tscn")
 
 var player: PacketPlayer
+var extension: LevelExtension
 var puzzle: QosRoom
 var clouds: Array[CloudPlatform] = []
 
@@ -38,6 +40,9 @@ func _ready() -> void:
 	_build_ports()
 	_build_clouds()
 	_spawn_enemies()
+	extension = LevelExtension.append_to(self, 5, EXTENSION_START, PUZZLE_START, WIDTH)
+	_hidden_core = _add_core(&"w5_core_b", extension.sections[1].cloud.position + Vector2(0, -17))
+	_hidden_core.hide()
 	for x: float in [2560.0, PUZZLE_START]:
 		var checkpoint: PacketCheckpoint = PacketCheckpoint.new()
 		checkpoint.position = Vector2(x, 296)
@@ -56,7 +61,7 @@ func _build_floor() -> void:
 	for pit: Vector2 in [COVERAGE_PIT, PORT_PIT, CLOUD_PIT]:
 		StageBuilder.platform(self, Vector2(start_x, FLOOR), Vector2(pit.x - start_x, 56))
 		start_x = pit.y
-	StageBuilder.platform(self, Vector2(start_x, FLOOR), Vector2(WIDTH - start_x, 56))
+	StageBuilder.platform(self, Vector2(start_x, FLOOR), Vector2(EXTENSION_START - start_x, 56))
 
 func _build_vents() -> void:
 	var landing: ChipPlatform = StageBuilder.platform(self, Vector2(128, 184), Vector2(392, 12), 0.0, true)
@@ -98,8 +103,6 @@ func _build_clouds() -> void:
 		clouds.append(cloud)
 		add_child(cloud)
 	_add_laser(2976.0, 1.5)
-	_hidden_core = _add_core(&"w5_core_b", Vector2(2852, 282))
-	_hidden_core.hide()
 
 func _add_laser(x: float, offset: float) -> void:
 	var laser: PortLaser = PortLaser.new()

@@ -177,3 +177,41 @@ Validación final: import, inicio, cinco pruebas y 300 frames: exit=0, sin error
   de M11 reinicia el desbloqueo y las marcas junto con el resto del progreso.
 - **Captura.** `capture_preview.gd -- --m15` renderiza unos resultados de ejemplo en
   [bossrush.png](../docs/capturas/bossrush.png).
+
+## Decisiones M16
+
+- **Firewall.** `MAX_HEALTH = 120.0`. El ensayo a 60 Hz de `test_firewall_ports.gd`
+  mide **28,23 s** desde la entrada hasta el último impacto. Usa el Paquete y alinea
+  la mira con el puerto abierto en cuanto permite la cadencia, con margen para que
+  el proyectil llegue antes del cierre. Los 120 disparos acertaron. La posición
+  ideal aísla la ventana de daño del tiempo que el jugador tarda en moverse y esquivar.
+- **Puertos.** F1 abre bajo, medio y alto en ciclos de 2,8 s con 1,6 s de apertura
+  y 0,4 s de aviso. F3 alterna bajo y medio cada 1,2 s y el hueco seguro se mueve
+  con el puerto. El núcleo mide 48 × 64 px. El puerto abierto siempre tiene un
+  contorno claro y solo pulsa el halo si los destellos están activados.
+- **Cambio de puerto en F3.** El siguiente carril se anuncia 0,4 s antes del cambio. Durante los primeros 0,25 s, el muro solo expulsa a Byte del ladrillo.
+- **Curación y reintento.** Cada checkpoint cura 1 PV en su primera activación.
+  Las cuarentenas necesitan dos oleadas y dejan 1 PV como recogible. El estado
+  de las cuarentenas superadas y las reparaciones recogidas vive en el recorrido.
+  El reintento reconstruye las oleadas pendientes y devuelve a Byte al checkpoint.
+- **Recorrido.** Las cinco ampliaciones añaden entre 50 % y 57,5 % al ancho entre el tramo original
+  y la sala de puzle. Hay dos cuarentenas y tres pasos obligatorios nuevos por nivel.
+  Los apoyos, corrientes, láseres y enemigos se prueban con entradas reales.
+  El progreso de derrota usa la salida actual y se conservan los nueve núcleos de nivel.
+- **Drones del rack (W4).** Los drones de los tramos 0 y 2 patrullan por encima del saliente incluso al bajar en su oscilación.
+- **PopUps y fosos.** W2 ensancha sus orillas y ubica los PopUps a 60 px del borde de llegada. W4 adelanta su foso para despejar la llegada.
+- **Salientes de W1.** Los PopUps quedan sobre la superficie de la plataforma de llegada.
+- **Checkpoints seguros.** El primer checkpoint nuevo de W2 sale de la onda. El segundo de W5 queda antes de la corriente. Ese checkpoint y el del puzle dejan al menos 32 px libres entre Byte y el láser.
+- **Dash.** El impulso termina en el último fotograma del dash, con la velocidad
+  horizontal limitada a la de carrera. Un dash ascendente iniciado en el suelo consume
+  el dash aéreo. Así el impulso residual no permite saltarse los conductos.
+- **Fin del dash.** Solo el dash ascendente pone a cero la velocidad vertical al terminar. El descendente conserva la caída.
+- **Aéreos y equipo.** El dron de Phishing tiene 2 PV, un disparo dirigido y el tinte
+  del mundo. El Bot DDoS existente vuela en los cinco mundos junto al dron. El HUD
+  indica cómo cambiar de arma cuando hay dos equipadas. El Taller muestra la misma
+  tecla desde `InputLabels`.
+- **Validación.** El fuzz entra en las diez cuarentenas. El e2e con semilla fija llega
+  a los créditos, recoge las diez reparaciones y mantiene desactivada la asistencia.
+  Las duraciones del bot se cuentan en fotogramas de física.
+  [Capturas de Godot a 60 Hz](../docs/capturas/m16/).
+- **Bot de cables.** Deja terminar los disparos del tramo y usa el control de reinicio antes de girar las celdas.

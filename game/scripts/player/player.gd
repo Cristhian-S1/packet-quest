@@ -7,6 +7,7 @@ enum State { IDLE, RUN, JUMP, FALL, DASH, SHIELD, HURT, DEAD }
 
 const ByteArt = preload("res://scripts/art/byte_art.gd")
 const ART_POSES: Array[StringName] = [&"idle", &"run", &"jump", &"fall", &"dash", &"shield", &"hurt", &"dead"]
+const LONG_DASH_DISTANCE: float = 96.0
 
 @export var speed: float = 150.0
 @export var acceleration: float = 1200.0
@@ -134,7 +135,7 @@ func apply_progression(data: Dictionary) -> void:
 	var assist: bool = bool(data.get("settings", {}).get("assist_mode", false))
 	health.max_health = float(_base["hp"]) + (1.0 if Progression.has_effect(data, &"more_health") else 0.0) + (1.0 if assist else 0.0)
 	health.reset()
-	dash_distance = 96.0 if Progression.has_effect(data, &"long_dash") else float(_base["dash"])
+	dash_distance = LONG_DASH_DISTANCE if Progression.has_effect(data, &"long_dash") else float(_base["dash"])
 	var strong: bool = Progression.has_effect(data, &"strong_firewall")
 	shield_max = 150.0 if strong else float(_base["shield"])
 	shield_recharge = float(_base["recharge"]) * (1.3 if strong else 1.0)
@@ -206,7 +207,7 @@ func _physics_process(delta: float) -> void:
 			dash_vector = Vector2(facing, 0)
 		dash_left = dash_duration
 		cooldown = dash_cooldown
-		if not is_on_floor():
+		if not is_on_floor() or dash_vector.y < 0.0:
 			air_dash_used = true
 		invulnerability = maxf(invulnerability, dash_iframes)
 		state = State.DASH
@@ -247,6 +248,10 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if is_equal_approx(velocity.x, combined_speed):
 		velocity.x -= push_x
+	if state == State.DASH and dash_left == 0.0:
+		velocity.x = clampf(velocity.x, -speed, speed)
+		if dash_vector.y < 0.0:
+			velocity.y = 0.0
 	if global_position.y > 388:
 		pit_respawn()
 	if Input.is_action_pressed("shoot") and not shield_active and shoot_wait <= 0 and state != State.DEAD and hurt_left <= 0:

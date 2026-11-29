@@ -103,6 +103,19 @@ static func bot(canvas: Node2D, pose: StringName, tick: int, ink: Color) -> void
 	canvas.draw_rect(Rect2(-2, -2, 3, 1), LIGHT)
 	canvas.draw_rect(Rect2(-5, 4, 10, 1), METAL)
 
+static func phishing(canvas: Node2D, tick: int, ink: Color) -> void:
+	var rotor: float = [8.0, 11.0, 13.0, 11.0][tick]
+	canvas.draw_line(Vector2(-15, -4), Vector2(15, -4), METAL, 2)
+	for side: float in [-1.0, 1.0]:
+		var wing: Vector2 = Vector2(side * 13.0, -7.0)
+		canvas.draw_line(wing - Vector2(rotor / 2.0, 0), wing + Vector2(rotor / 2.0, 0), ink, 2)
+		canvas.draw_rect(Rect2(wing - Vector2(2, 0), Vector2(4, 7)), PQStyle.CHIP)
+	var casing: Rect2 = Rect2(-9, -5, 18, 13)
+	canvas.draw_rect(casing, PQStyle.NIGHT)
+	canvas.draw_rect(casing, ink, false, 2)
+	canvas.draw_polyline(PackedVector2Array([Vector2(-7, -3), Vector2(0, 2), Vector2(7, -3)]), ink, 1)
+	canvas.draw_rect(Rect2(-2, 6, 4, 3), ink)
+
 static func armor(canvas: Node2D, center: Vector2, height: float, facing: float) -> void:
 	var top: Vector2 = center - Vector2(3, height / 2)
 	canvas.draw_rect(Rect2(top, Vector2(6, height)), PQStyle.NIGHT)

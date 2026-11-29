@@ -1,6 +1,6 @@
 extends SceneTree
 
-const TESTS: Array[String] = ["components_objects", "state_edges", "save_edge", "player_edges", "performance", "health_component", "route_puzzle", "puzzle_hint", "boss_phases", "save_manager", "scenes_load", "progression", "weapons", "world2", "world3", "world4", "world5", "options", "controls", "level_progress", "audio", "visual_polish", "art", "hit_stop", "stats", "boss_rush", "fuzz"]
+const TESTS: Array[String] = ["components_objects", "state_edges", "save_edge", "player_edges", "performance", "health_component", "route_puzzle", "puzzle_hint", "boss_phases", "save_manager", "scenes_load", "progression", "weapons", "world2", "world3", "world4", "world5", "options", "controls", "level_progress", "audio", "visual_polish", "art", "hit_stop", "stats", "boss_rush", "fuzz", "firewall_ports", "checkpoint_heal", "quarantine", "level_density"]
 
 # Cuenta los errores del motor y de GDScript mientras corre cada prueba: un error de script
 # dentro de una subfunción solo aborta esa subfunción y la prueba seguía como PASS.
@@ -50,6 +50,7 @@ func run_all() -> void:
 		state.set("data", manager.call("defaults"))
 		state.set("puzzle_complete", false)
 		state.set("checkpoint", Vector2(48, 296))
+		state.quarantine_rewards.clear()
 		state.set("current_world", 1)
 		state.set("in_boss", false)
 		var errors_before: int = error_counter.count

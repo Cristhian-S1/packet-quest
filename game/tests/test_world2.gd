@@ -182,11 +182,11 @@ func _test_route_to_queen(tree: SceneTree) -> void:
 		await tree.physics_frame
 	check(player.position.x > 250.0 and player.position.x < 260.0, "el empuje real mueve a Byte sin acumular velocidad")
 	await _cross_coverage_pit(tree, player)
-	player.position = Vector2(2400, 296)
+	player.position = Vector2(World2Level1.PUZZLE_START, 296)
 	player.velocity = Vector2.ZERO
 	for frame: int in range(3):
 		await tree.physics_frame
-	check(GameState.checkpoint == Vector2(2400, 296), "la sala del cable fija el checkpoint")
+	check(GameState.checkpoint == Vector2(World2Level1.PUZZLE_START, 296), "la sala del cable fija el checkpoint")
 	player.position = Vector2(920, 392)
 	await tree.physics_frame
 	await tree.physics_frame

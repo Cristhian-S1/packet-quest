@@ -1,17 +1,19 @@
 class_name World3Level1
 extends Node2D
 
-const WIDTH: int = 3040
+const WIDTH: int = 4560
 const FLOOR: float = 304.0
 const PIT_LEFT: float = 976.0
 const PIT_RIGHT: float = PIT_LEFT + 96.0
-const PUZZLE_START: float = 2400.0
+const EXTENSION_START: float = 2400.0
+const PUZZLE_START: float = WIDTH - 640.0
 const BAR_X: float = 2288.0
 const POPUP: PackedScene = preload("res://scenes/enemies/ArmoredPopUp.tscn")
 const WORM: PackedScene = preload("res://scenes/enemies/ArmoredWorm.tscn")
 const PUZZLE: PackedScene = preload("res://scenes/puzzles/FirewallPuzzle.tscn")
 
 var player: PacketPlayer
+var extension: LevelExtension
 var puzzle: FirewallPuzzle
 var _transitioning: bool = false
 var _hidden_core: DataCore
@@ -27,7 +29,7 @@ func _ready() -> void:
 	StageBuilder.parallax(self, backdrop, FirewallBackdrop.INTERIOR, PQStyle.AMBER)
 	add_child(ProjectilePool.new())
 	StageBuilder.platform(self, Vector2(0, FLOOR), Vector2(PIT_LEFT, 56))
-	StageBuilder.platform(self, Vector2(PIT_RIGHT, FLOOR), Vector2(WIDTH - PIT_RIGHT, 56))
+	StageBuilder.platform(self, Vector2(PIT_RIGHT, FLOOR), Vector2(EXTENSION_START - PIT_RIGHT, 56))
 	StageBuilder.platform(self, Vector2(-16, 0), Vector2(16, 360))
 	for x: float in [2064.0, 2198.0]:
 		StageBuilder.platform(self, Vector2(x, 256), Vector2(86, 10), 0.0, true)
@@ -47,7 +49,8 @@ func _ready() -> void:
 	add_child(bar)
 
 	_add_core(&"w3_core_a", Vector2(793, 282))
-	_hidden_core = _add_core(&"w3_core_b", Vector2(2249, 236))
+	extension = LevelExtension.append_to(self, 3, EXTENSION_START, PUZZLE_START, WIDTH)
+	_hidden_core = _add_core(&"w3_core_b", Vector2(extension.sections[1].rule.position.x + 28.0, 235))
 	_hidden_core.hide()
 	for x: float in [1920.0, PUZZLE_START]:
 		var checkpoint: PacketCheckpoint = PacketCheckpoint.new()

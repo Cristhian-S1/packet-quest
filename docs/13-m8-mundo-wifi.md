@@ -26,7 +26,7 @@ Hoy `GameState` tiene `LEVEL` y `BOSS` fijos del Mundo 1. Cambiar a:
 
 ## 2 · Nivel 2-1 "Zona de cobertura" (`World2Level1.tscn`)
 
-2880×360 px, suelo base en y = 304, paleta de exteriores (cielo azul oscuro, antenas, arcos de onda).
+4320 × 360 px, suelo base en y = 304, paleta de exteriores con cielo oscuro, antenas y arcos de onda.
 
 | Sección | Rango X | Contenido |
 |---|---|---|
@@ -35,20 +35,24 @@ Hoy `GameState` tiene `LEVEL` y `BOSS` fijos del Mundo 1. Cambiar a:
 | S3 Combate | 1280–1920 | 3 Spyware, 2 Pop-up, 1 Gusano, 1 zona de onda |
 | Checkpoint | 1920 | |
 | S4 Mezcla | 1920–2400 | 2 `CoveragePlatform` + 1 zona de onda + 1 Spyware |
-| P Puzle | 2400–2880 | Checkpoint al entrar; `CablePuzzle`; compuerta en x = 2880 → jefe |
+| M16 Tránsito con ondas | 2400–3840 | Dos cuarentenas y tres fosos de 248 px. Cada onda empuja 310 px/s, hay drones sobre el foso y un apoyo cubierto en cada desembarco |
+| P Puzle | 3840–4320 | Checkpoint al entrar y `CablePuzzle`. Compuerta en x = 4320 hacia la Reina Wi-Fi |
 
-Núcleos de datos: 2 (`w2_core_a` visible en S2, `w2_core_b` oculto sobre la última plataforma de S4).
+Los fosos nuevos están en x = 2690–2938, 2990–3238 y 3546–3794. Las cuarentenas
+ocupan 2424–2648 y 3268–3492. Los checkpoints están en x = 1920, 2405, 3254 y 3840.
+Antes del puzle hay 18 enemigos terrestres y 14 aéreos. `w2_core_a` sigue visible en S2
+y `w2_core_b` se oculta sobre la cobertura del segundo foso nuevo.
 
 ### WaveZone (`scripts/objects/wave_zone.gd`)
 
 - `Area2D` rectangular (export `size`, por defecto 160×120) que empuja a Byte en horizontal.
 - Export `push: float = 90.0` px/s (signo = dirección). Mientras está activa y Byte dentro: `player.external_push.x += push` (Byte suma `external_push` a su velocidad horizontal y lo pone a cero cada frame de física).
-- Ciclo: activa 2,0 s → aviso 0,5 s (arcos parpadean) → inactiva 1,0 s → activa… Estado inicial configurable (`phase_offset`).
+- Ciclo de 3 s con 2 s activa, 0,5 s inactiva y 0,5 s de aviso antes de reactivarse. El estado inicial usa `phase_offset`.
 - Función pura testeable: `static func state_at(t: float) -> StringName` devuelve `&"active"`, `&"inactive"` o `&"warning"` (el aviso son los últimos 0,5 s de la inactividad, antes de volver a activarse).
 
 ### CoveragePlatform (`scripts/objects/coverage_platform.gd`)
 
-- Plataforma de 64×12 px enlazada a un nodo `router` (`NodePath`). Sólida si la distancia de Byte al router es ≤ `range_px` (160 por defecto).
+- Plataforma de 64 × 12 px por defecto, con apoyos nuevos de 40 × 12 px. Se enlaza a un nodo `router` y es sólida cuando Byte está en `range_px` (160 px por defecto).
 - Al salir del rango: aviso de 0,3 s (parpadeo) y después se apaga (colisión desactivada, alfa 0,35). Al volver al rango se enciende al instante.
 - Función pura: `static func is_covered(player_pos: Vector2, router_pos: Vector2, range_px: float) -> bool`.
 

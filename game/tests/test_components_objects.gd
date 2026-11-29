@@ -56,7 +56,7 @@ func run(tree: SceneTree) -> PackedStringArray:
 	checkpoint._entered(player)
 	check(checkpoint.active and reached[0] == 1, "checkpoint se activa una vez")
 	check(GameState.checkpoint == checkpoint.global_position, "checkpoint guarda posición")
-	check(player.health.current == player.health.max_health, "checkpoint cura")
+	check(player.health.current == 2.0, "checkpoint cura un PV")
 	var core: DataCore = DataCore.new()
 	core.core_id = &"test_unit_core"
 	tree.root.add_child(core)

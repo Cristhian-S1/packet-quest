@@ -37,5 +37,72 @@ func run(tree: SceneTree) -> PackedStringArray:
 	check(is_equal_approx(player.coyote_time, 0.1), "coyote 0,10 s")
 	check(is_equal_approx(player.jump_buffer, 0.1), "buffer 0,10 s")
 	player.free()
+	await _check_directional_dash(tree)
 	finished = true
 	return errors
+
+func _check_directional_dash(tree: SceneTree) -> void:
+	var stage: Node2D = Node2D.new()
+	tree.root.add_child(stage)
+	StageBuilder.platform(stage, Vector2(0, 304), Vector2(640, 56))
+	var byte: PacketPlayer = StageBuilder.player(stage, Vector2(120, 296), 640)
+	for _frame: int in range(8):
+		await tree.physics_frame
+	check(byte.is_on_floor(), "el dash ascendente debe comenzar en el suelo")
+	Input.action_press(&"aim_up")
+	Input.action_press(&"move_right")
+	Input.action_press(&"dash")
+	for _frame: int in range(2):
+		await tree.physics_frame
+	Input.action_release(&"dash")
+	check(byte.air_dash_used, "el dash ascendente desde el suelo gasta el dash aéreo")
+	while byte.dash_left > 0.0:
+		await tree.physics_frame
+	check(byte.velocity.y == 0.0 and absf(byte.velocity.x) <= byte.speed,
+		"al acabar el dash ascendente no queda velocidad vertical y x se limita a la carrera")
+	byte.cooldown = 0.0
+	var airborne: bool = not byte.is_on_floor()
+	Input.action_press(&"dash")
+	for _frame: int in range(2):
+		await tree.physics_frame
+	check(airborne and byte.dash_left == 0.0, "el segundo dash se rechaza antes de aterrizar, incluso sin enfriamiento")
+	Input.action_release(&"dash")
+	Input.action_release(&"aim_up")
+	Input.action_release(&"move_right")
+
+	for _frame: int in range(60):
+		await tree.physics_frame
+	var floor_y: float = byte.position.y
+	byte.dash_distance = PacketPlayer.LONG_DASH_DISTANCE
+	Input.action_press(&"jump")
+	for _frame: int in range(22):
+		await tree.physics_frame
+	Input.action_press(&"aim_up")
+	Input.action_press(&"dash")
+	var highest: float = byte.position.y
+	for _frame: int in range(60):
+		await tree.physics_frame
+		highest = minf(highest, byte.position.y)
+	check(floor_y - highest > 140.0 and floor_y - highest < 176.0,
+		"el salto con dash largo alcanza %.2f px y debe quedar por debajo del rack de 176 px" % (floor_y - highest))
+	Input.action_release(&"dash")
+	Input.action_release(&"aim_up")
+	Input.action_release(&"jump")
+
+	byte.position.y = 80.0
+	byte.velocity = Vector2.ZERO
+	byte.cooldown = 0.0
+	byte.air_dash_used = false
+	await tree.physics_frame
+	Input.action_press(&"aim_down")
+	Input.action_press(&"dash")
+	for _frame: int in range(2):
+		await tree.physics_frame
+	Input.action_release(&"dash")
+	check(byte.dash_left > 0.0, "el ensayo debe iniciar el dash descendente en el aire")
+	while byte.dash_left > 0.0:
+		await tree.physics_frame
+	check(byte.velocity.y > byte.gravity / 60.0, "el dash descendente conserva la velocidad de caída")
+	Input.action_release(&"aim_down")
+	stage.queue_free()
+	await tree.process_frame

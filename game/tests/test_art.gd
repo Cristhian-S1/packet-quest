@@ -114,7 +114,7 @@ func _test_boss_boxes(tree: SceneTree) -> void:
 	var fixtures: Dictionary = {
 		"RouterBoss": [Vector2(160, 96), Vector2(320, 176)],
 		"WifiQueenBoss": [Vector2(84, 38), Vector2(320, 88)],
-		"FirewallBoss": [Vector2(48, 48), Vector2(40, 176)],
+		"FirewallBoss": [Vector2(48, 64), Vector2(40, 288)],
 		"TrojanBoss": [Vector2(48, 48), Vector2(320, 296)],
 		"MalwarexBoss": [Vector2(64, 64), Vector2(320, 160)],
 	}

@@ -1,15 +1,18 @@
 class_name World4Level1
 extends Node2D
 
-const WIDTH: int = 3200
+const WIDTH: int = 4800
 const FLOOR: float = 304.0
 const PIT_LEFT: float = 1568.0
 const PIT_RIGHT: float = 1664.0
-const PUZZLE_START: float = 2560.0
+const EXTENSION_START: float = 2560.0
+const PUZZLE_START: float = WIDTH - 640.0
+const FIRST_CHECKPOINT: float = 1888.0
 const TROJAN: PackedScene = preload("res://scenes/enemies/Trojan.tscn")
 const PUZZLE: PackedScene = preload("res://scenes/puzzles/PasswordPuzzle.tscn")
 
 var player: PacketPlayer
+var extension: LevelExtension
 var puzzle: PasswordPuzzle
 var _hidden_core: DataCore
 var _transitioning: bool = false
@@ -28,7 +31,7 @@ func _ready() -> void:
 	StageBuilder.platform(self, Vector2(0, FLOOR), Vector2(800, 56))
 	StageBuilder.platform(self, Vector2(800, 176), Vector2(320, 184))
 	StageBuilder.platform(self, Vector2(1120, FLOOR), Vector2(PIT_LEFT - 1120.0, 56))
-	StageBuilder.platform(self, Vector2(PIT_RIGHT, FLOOR), Vector2(WIDTH - PIT_RIGHT, 56))
+	StageBuilder.platform(self, Vector2(PIT_RIGHT, FLOOR), Vector2(EXTENSION_START - PIT_RIGHT, 56))
 	StageBuilder.platform(self, Vector2(128, 208), Vector2(112, 12), 0.0, true)
 	StageBuilder.platform(self, Vector2(2200, 176), Vector2(160, 12), 0.0, true)
 	_add_elevator(&"ElevatorS2", 760.0)
@@ -42,9 +45,10 @@ func _ready() -> void:
 		trojan.position = Vector2(x, 296)
 		add_child(trojan)
 	_add_core(&"w4_core_a", Vector2(176, 196))
-	_hidden_core = _add_core(&"w4_core_b", Vector2(2280, 164))
+	extension = LevelExtension.append_to(self, 4, EXTENSION_START, PUZZLE_START, WIDTH)
+	_hidden_core = _add_core(&"w4_core_b", extension.sections[2].ledge.position + Vector2(50, -15))
 	_hidden_core.hide()
-	for x: float in [1920.0, PUZZLE_START]:
+	for x: float in [FIRST_CHECKPOINT, PUZZLE_START]:
 		var checkpoint: PacketCheckpoint = PacketCheckpoint.new()
 		checkpoint.position = Vector2(x, 296)
 		checkpoint.trigger_height = FLOOR
@@ -80,7 +84,7 @@ func _signs() -> void:
 	PQStyle.label_at(self, "Salta al ascensor cuando baje", Vector2(661, 132), 14, PQStyle.CYAN)
 	PQStyle.label_at(self, "Elimina al Troyano para cerrar su portal", Vector2(1294, 106), 14, PQStyle.AMBER)
 	PQStyle.label_at(self, "Salto + dash", Vector2(1471, 229), 13, PQStyle.AMBER)
-	PQStyle.label_at(self, "Punto de restauración", Vector2(1934, 180), 11, PQStyle.GREEN)
+	PQStyle.label_at(self, "Punto de restauración", Vector2(FIRST_CHECKPOINT + 14.0, 180), 11, PQStyle.GREEN)
 
 func _physics_process(_delta: float) -> void:
 	if is_instance_valid(_hidden_core) and not _hidden_core.visible:

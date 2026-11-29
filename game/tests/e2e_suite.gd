@@ -7,6 +7,7 @@ extends RefCounted
 ## posiciones/velocidades salvo para fijar el estado inicial de la partida.
 
 const NetworkMap = preload("res://scripts/main/network_map.gd")
+const ExtensionPilot = preload("res://tests/bot/extension_pilot.gd")
 
 var tree: SceneTree
 var pilot: BotPilot
@@ -14,7 +15,7 @@ var errors: PackedStringArray = []
 var finished: bool = false
 var save_path: String
 var original_save_path: String
-var phase_started_ms: int
+var phase_started_frame: int
 
 # --- API del runner ------------------------------------------------------
 
@@ -23,7 +24,7 @@ func run(scene_tree: SceneTree) -> PackedStringArray:
 	pilot = BotPilot.new(tree)
 	errors = []
 	finished = false
-	phase_started_ms = Time.get_ticks_msec()
+	phase_started_frame = Engine.get_physics_frames()
 	_reset_state()
 	await _boot_to_menu()
 	_checkpoint("inicio y menú")
@@ -73,9 +74,9 @@ func run(scene_tree: SceneTree) -> PackedStringArray:
 	return errors
 
 func _checkpoint(label: String) -> void:
-	var now := Time.get_ticks_msec()
-	print("Fase %s: %.3f s" % [label, float(now - phase_started_ms) / 1000.0])
-	phase_started_ms = now
+	var now: int = Engine.get_physics_frames()
+	print("Fase %s: %d fotogramas" % [label, now - phase_started_frame])
+	phase_started_frame = now
 
 func _finish() -> void:
 	pilot.release_all()
@@ -103,6 +104,7 @@ func _reset_state() -> void:
 	GameState.current_world = 1
 	GameState.in_boss = false
 	GameState.checkpoint = Vector2(48, 296)
+	GameState.quarantine_rewards.clear()
 	GameState.puzzle_complete = false
 	GameState.playing = false
 	GameState.boss_progress = 0.0
@@ -179,12 +181,14 @@ func _traverse_level1() -> bool:
 	# Salto + dash sobre el hueco de 96 px con aterrizaje elevado.
 	await _cross_world1_gap(player)
 	# Sigue hasta la sala del puzle y lo resuelve por interact.
-	var reached_puzzle: bool = await pilot.wait_until(
-		func() -> bool: return player.global_position.x >= 2330.0 and player.is_on_floor(), 2400)
+	var reached_extension: bool = await pilot.wait_until(
+		func() -> bool: return (player.global_position.x >= World1Level1.EXTENSION_START - 20.0
+			or player.state == PacketPlayer.State.DEAD), 2400)
 	Input.action_release(&"move_right")
-	if not reached_puzzle:
-		check(false, "el bot no llega al puzle de ruta (x=%d)" % int(player.global_position.x))
-		Input.action_release(&"shoot")
+	if not reached_extension:
+		check(false, "mundo 1: no llega a la primera cuarentena")
+		return false
+	if not await _extension(player, world.extension, World1Level1.PUZZLE_START + 90.0):
 		return false
 	await _solve_route_puzzle(world, player)
 	Input.action_release(&"shoot")
@@ -231,11 +235,11 @@ func _cross_world1_gap(player: PacketPlayer) -> void:
 func _solve_route_puzzle(world: World1Level1, player: PacketPlayer) -> void:
 	var puzzle: RoutePuzzle = world.puzzle
 	# N1 en el suelo, N2 en el suelo, N3 sobre la plataforma de un solo sentido.
-	var targets: Array[Vector2] = [Vector2(2340, 296), Vector2(2468, 296), Vector2(2468, 248)]
+	var targets: Array[Vector2] = [Vector2(100, 296), Vector2(228, 296), Vector2(228, 248)]
 	for index: int in range(puzzle.nodes.size()):
 		var node: PuzzleNode = puzzle.nodes[index]
 		var target: Vector2 = targets[index]
-		await _move_to(player, target.x)
+		await _move_to(player, puzzle.global_position.x + target.x)
 		if index == 2:
 			# Sube a la plataforma para quedar a â‰¤ 24 px del nodo superior.
 			Input.action_press(&"jump")
@@ -256,6 +260,14 @@ func _move_to(player: PacketPlayer, target_x: float) -> void:
 	await pilot.physics_frames(8)
 
 # --- Router Furioso -----------------------------------------------------
+
+func _extension(player: PacketPlayer, route: LevelExtension, finish: float) -> bool:
+	var traverser: ExtensionPilot = ExtensionPilot.new(pilot)
+	var failure: String = await traverser.traverse(player, route, finish)
+	if not failure.is_empty():
+		check(false, "mundo %d: %s, Byte %s, PV %.0f" %
+			[GameState.current_world, failure, player.position, player.health.current])
+	return failure.is_empty()
 
 func _fight_router() -> bool:
 	var boss: RouterBoss = tree.current_scene as RouterBoss
@@ -372,6 +384,8 @@ func _traverse_level2() -> bool:
 		check(false, "el bot muere en la secciÃ³n de combate")
 		return false
 	Input.action_release(&"shoot")
+	if not await _extension(player, world.extension, World2Level1.PUZZLE_START):
+		return false
 	# Resuelve el puzle de cables disparando a las celdas.
 	await _solve_cable_puzzle(world, player)
 	if not world.puzzle.is_solved:
@@ -431,13 +445,20 @@ func _cross_combat_section(player: PacketPlayer) -> void:
 		func() -> bool: return player.global_position.x >= 2360.0 and player.is_on_floor(), 3600)
 	Input.action_release(&"move_right")
 	Input.action_press(&"move_right")
-	# Llega al checkpoint del puzle (x=2400).
+	# Llega al comienzo de la ampliación.
 	await pilot.wait_until(
 		func() -> bool: return player.global_position.x >= 2400.0, 600)
 	Input.action_release(&"move_right")
 
 func _solve_cable_puzzle(world: World2Level1, player: PacketPlayer) -> void:
 	var puzzle: CablePuzzle = world.puzzle
+	# Los disparos del último salto pueden llegar a la cuadrícula antes que Byte.
+	await _move_to(player, puzzle.reset_node.global_position.x)
+	if not await pilot.wait_until(func() -> bool:
+		return not player.pool.player_bullets.any(func(bullet: Projectile) -> bool: return bullet.active), 240):
+		check(false, "quedan proyectiles del tramo al entrar al puzle de cables")
+		return
+	await pilot.tap(&"interact")
 	# Mismas siete rotaciones que la prueba unitaria del Mundo 2.
 	var shots: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 1),
 		Vector2i(1, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
@@ -581,11 +602,25 @@ func _world3() -> bool:
 		Input.action_release(&"jump")
 		await pilot.wait_until(func() -> bool: return player.is_on_floor() or player.health.current <= 0.0, 100)
 		await pilot.physics_frames(2)
-	await pilot.wait_until(func() -> bool: return player.position.x >= 2380.0 or player.health.current <= 0.0, 1800)
 	Input.action_release(&"move_right")
 	Input.action_release(&"shoot")
-	if player.health.current <= 0.0 or player.position.x < 2380.0:
-		check(false, "mundo 3: no llega al puzle: Byte %s PV %.0f" % [player.position, player.health.current])
+	await _move_to(player, World3Level1.BAR_X - 38.0)
+	Input.action_press(&"move_right")
+	Input.action_press(&"dash")
+	await pilot.physics_frames(11)
+	Input.action_release(&"dash")
+	Input.action_release(&"move_right")
+	if player.position.x < 2378.0 and player.health.current > 0.0:
+		Input.action_press(&"move_right")
+		Input.action_press(&"jump")
+		await pilot.physics_frames(34)
+		Input.action_release(&"jump")
+		await pilot.physics_frames(4)
+	Input.action_release(&"move_right")
+	if player.health.current <= 0.0 or player.position.x < 2378.0:
+		check(false, "mundo 3: no llega a las cuarentenas: Byte %s PV %.0f" % [player.position, player.health.current])
+		return false
+	if not await _extension(player, world.extension, World3Level1.PUZZLE_START):
 		return false
 	var puzzle: FirewallPuzzle = world.puzzle
 	while puzzle.packet_index < puzzle.get(&"_packets").size():
@@ -678,7 +713,7 @@ func _world4() -> bool:
 	Input.action_press(&"move_right")
 	await pilot.wait_until(func() -> bool: return player.position.x >= 1170.0 or player.health.current <= 0.0, 600)
 	Input.action_release(&"move_right")
-	await _clear_trojan(world, player, 1400.0)
+	await _clear_trojan(player, 1400.0)
 	Input.action_press(&"move_right")
 	await pilot.wait_until(func() -> bool: return player.position.x >= 1300.0 or player.health.current <= 0.0, 600)
 	Input.action_press(&"jump")
@@ -704,20 +739,35 @@ func _world4() -> bool:
 	Input.action_release(&"jump")
 	Input.action_release(&"move_right")
 	await pilot.wait_until(func() -> bool: return player.is_on_floor() and player.cooldown <= 0.0 or player.health.current <= 0.0, 90)
-	await _clear_trojan(world, player, 1800.0)
+	await _clear_trojan(player, 1800.0)
 	Input.action_press(&"move_right")
 	Input.action_press(&"jump")
 	await pilot.physics_frames(15)
 	Input.action_press(&"dash")
 	await pilot.physics_frames(2)
 	Input.action_release(&"dash")
-	await pilot.physics_frames(36)
+	await pilot.physics_frames(26)
 	Input.action_release(&"jump")
-	await pilot.wait_until(func() -> bool: return player.position.x >= 2560.0 or player.health.current <= 0.0, 1200)
 	Input.action_release(&"move_right")
-	Input.action_release(&"shoot")
+	await _move_to(player, World4Level1.FIRST_CHECKPOINT)
+	for attempt: int in range(3):
+		Input.action_press(&"shoot")
+		await _clear_trojan(player, 2000.0, true)
+		Input.action_press(&"move_right")
+		await pilot.wait_until(func() -> bool: return (player.position.x >= World4Level1.EXTENSION_START
+			or player.state == PacketPlayer.State.DEAD), 1200)
+		pilot.release_all()
+		if player.state != PacketPlayer.State.DEAD or attempt == 2 or GameState.checkpoint.x < World4Level1.FIRST_CHECKPOINT:
+			break
+		await pilot.confirm()
+		if not await _await_scene_change(world):
+			break
+		world = tree.current_scene as World4Level1
+		player = world.player
 	if player.health.current <= 0.0 or player.position.x < 2560.0:
-		check(false, "mundo 4: no llega al puzle Byte %s PV %.0f" % [player.position, player.health.current])
+		check(false, "mundo 4: no llega a las cuarentenas Byte %s PV %.0f" % [player.position, player.health.current])
+		return false
+	if not await _extension(player, world.extension, World4Level1.PUZZLE_START):
 		return false
 	var puzzle: PasswordPuzzle = world.puzzle
 	for slot: PasswordSlot in puzzle.slots:
@@ -746,7 +796,7 @@ func _world4() -> bool:
 	_checkpoint("Troyano y mapa")
 	return map_reached and GameState.is_world_unlocked(GameState.data, 5)
 
-func _clear_trojan(world: World4Level1, player: PacketPlayer, center: float) -> void:
+func _clear_trojan(player: PacketPlayer, center: float, sweep: bool = false) -> void:
 	var target: Trojan
 	for node: Node in tree.get_nodes_in_group(&"enemies"):
 		if node is Trojan and absf(float(node.get(&"_patrol_center")) - center) < 5.0:
@@ -754,11 +804,26 @@ func _clear_trojan(world: World4Level1, player: PacketPlayer, center: float) -> 
 			break
 	if target == null:
 		return
+	Input.action_press(&"move_right")
+	Input.action_press(&"lock_aim")
 	var jump_left := 0
 	for _i: int in range(600):
 		await tree.physics_frame
-		if not is_instance_valid(target) or target.state == EnemyBase.State.DEAD or player.health.current <= 0.0:
+		if player.health.current <= 0.0:
 			break
+		if not is_instance_valid(target) or target.state == EnemyBase.State.DEAD:
+			if not sweep:
+				break
+			var spawn: EnemyBase = null
+			for enemy: Node in tree.get_nodes_in_group(&"enemies"):
+				if enemy is PopUp and absf(enemy.position.x - center) < 120.0 and enemy.state != EnemyBase.State.DEAD:
+					spawn = enemy as EnemyBase
+					break
+			if spawn == null:
+				break
+			Input.action_release(&"move_right")
+			Input.action_release(&"move_left")
+			Input.action_press(&"move_right" if spawn.position.x >= player.position.x else &"move_left")
 		if jump_left > 0:
 			jump_left -= 1
 			if jump_left == 0:
@@ -775,6 +840,9 @@ func _clear_trojan(world: World4Level1, player: PacketPlayer, center: float) -> 
 			Input.action_press(&"jump")
 			jump_left = 35
 	Input.action_release(&"jump")
+	Input.action_release(&"lock_aim")
+	Input.action_release(&"move_right")
+	Input.action_release(&"move_left")
 
 func _world5() -> bool:
 	var map: NetworkMap = tree.current_scene as NetworkMap
@@ -873,8 +941,7 @@ func _world5() -> bool:
 		check(false, "mundo 5: nubes no cruzadas Byte %s PV %.0f" % [player.position, player.health.current])
 		return false
 	Input.action_release(&"shoot")
-	if player.health.current <= 0.0 or player.position.x < 3040.0:
-		check(false, "mundo 5: no llega al QoS Byte %s PV %.0f" % [player.position, player.health.current])
+	if not await _extension(player, world.extension, World5Level1.PUZZLE_START):
 		return false
 	var puzzle: QosRoom = world.puzzle
 	for id: StringName in QosPuzzle.PRIORITY:

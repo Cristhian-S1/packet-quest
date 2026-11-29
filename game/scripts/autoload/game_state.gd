@@ -22,6 +22,8 @@ const ALL_CORE_IDS: Array[String] = ["w1_hidden_a", "w1_router", "w2_core_a", "w
 	"w5_core_a", "w5_core_b"]
 var data: Dictionary = {}
 var checkpoint: Vector2 = Vector2(48, 296)
+## Arena superada → true cuando Byte recoge su reparación. Vive solo en el recorrido.
+var quarantine_rewards: Dictionary[StringName, bool] = {}
 var current_world: int = 1
 var in_boss: bool = false
 var current_level: String:
@@ -122,6 +124,7 @@ func start_run(world: int = 1) -> void:
 	current_world = world
 	in_boss = false
 	checkpoint = Vector2(48, 296)
+	quarantine_rewards.clear()
 	puzzle_complete = false
 	boss_progress = 0.0
 	level_progress = 0.0

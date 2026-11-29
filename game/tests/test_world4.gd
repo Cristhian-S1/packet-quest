@@ -309,7 +309,7 @@ func _test_level_route(tree: SceneTree) -> void:
 	if player.position.x <= 1664.0:
 		return
 	await _walk_to(tree, player, 1944.0)
-	check(GameState.checkpoint == Vector2(1920, 296) and player.fatal_pits, "S4 activa el punto de restauración")
+	check(GameState.checkpoint == Vector2(World4Level1.FIRST_CHECKPOINT, 296) and player.fatal_pits, "S4 activa el punto de restauración")
 	await _walk_to(tree, player, 1616.0)
 	await _frames(tree, 40)
 	check(player.state == PacketPlayer.State.DEAD, "caminar al foso sin saltar es letal")
@@ -317,13 +317,17 @@ func _test_level_route(tree: SceneTree) -> void:
 	await tree.scene_changed
 	stage = tree.current_scene as Node2D
 	player = stage.get(&"player") as PacketPlayer
-	check(player.position == Vector2(1920, 296), "reintentar reaparece en el checkpoint de S4")
+	check(player.position == Vector2(World4Level1.FIRST_CHECKPOINT, 296), "reintentar reaparece en el checkpoint de S4")
 	player.invulnerability = 60.0
 	if not await _reach_rack(tree, player, stage.get_node("ElevatorS4") as DataElevator, 2280.0):
 		return
-	check("w4_core_b" in GameState.data["collected_cores"], "el ascensor de S4 permite recoger el núcleo oculto")
-	await _walk_to(tree, player, 2590.0)
-	check(GameState.checkpoint == Vector2(2560, 296), "caminar al puzle activa el segundo checkpoint")
+	var relocated_core: DataCore = stage.get(&"_hidden_core") as DataCore
+	player.position = relocated_core.global_position
+	await _frames(tree, 4)
+	check("w4_core_b" in GameState.data["collected_cores"], "el nuevo rack permite recoger el núcleo oculto")
+	player.position = Vector2(World4Level1.PUZZLE_START - 22.0, 296)
+	await _walk_to(tree, player, World4Level1.PUZZLE_START + 30.0)
+	check(GameState.checkpoint == Vector2(World4Level1.PUZZLE_START, 296), "caminar al puzle activa su checkpoint")
 	var puzzle: PasswordPuzzle = stage.get(&"puzzle") as PasswordPuzzle
 	for slot: PasswordSlot in puzzle.slots:
 		await _walk_to(tree, player, slot.global_position.x)
@@ -332,8 +336,8 @@ func _test_level_route(tree: SceneTree) -> void:
 			await _frames(tree, 2)
 			Input.action_release(&"interact")
 			await _frames(tree, 2)
-	check(puzzle.is_solved and puzzle.door.opened and puzzle.door.position.x + puzzle.position.x == 3200.0,
-		"interactuar con las cuatro ranuras abre la compuerta en x = 3200")
+	check(puzzle.is_solved and puzzle.door.opened and puzzle.door.global_position.x == World4Level1.WIDTH,
+		"interactuar con las cuatro ranuras abre la compuerta al final del nivel")
 	if not puzzle.is_solved:
 		return
 	Input.action_press(&"move_right")

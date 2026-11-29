@@ -20,7 +20,8 @@
 | **Gusano de red** | 5 | Recorre un cable (`Path2D`) a 60 px/s | Al recibir daño se divide: suelta 2 paquetes en arco | Se hincha 0,3 s antes de dividirse | 1+ |
 | **Spyware** | 4 | Inmóvil, disfrazado de pickup | Salta hacia Byte cuando está a < 64 px | Parpadeo con glitch durante 0,4 s | 2+ |
 | **Troyano** | 8 | Camina despacio (40 px/s) | Abre un portal que genera 2 Pop-ups cada 5 s | El portal crece durante 1 s | 4+ |
-| **Bot DDoS** | 2 | Vuela en formación (onda sinusoidal) | Suelta 6 balas lentas en abanico | Se ilumina 0,6 s | 5+ |
+| **Bot DDoS** | 2 | Patrulla en horizontal y oscila en vertical | Suelta 6 balas lentas en abanico | Se ilumina 0,6 s | 1–5 |
+| **Dron de Phishing** | 2 | Patrulla en horizontal y flota en seno | Dispara un proyectil dirigido a Byte a 135 px/s | Trazador ámbar y aviso de 0,55 s | 1–5 |
 
 Al destruirlos: partículas de bits y, con un 10 % de probabilidad, un "fragmento de caché"
 que recupera 20 de escudo.
@@ -60,9 +61,11 @@ que Byte puede activar (con `interact`) para crear una barrera temporal de 3 s.
 ### 3 · Firewall Corrupto (Mundo 3)
 
 Un muro gigante que ocupa el lado derecho. Abre huecos (puertos) donde está su núcleo vulnerable.
-- F1: dispara "reglas de bloqueo" (barras horizontales) con huecos para pasar.
+- F1: barre con reglas verticales y abre sus puertos en orden bajo, medio y alto. Cada ciclo dura
+  2,8 s, con una apertura de 1,6 s precedida por un aviso de 0,4 s.
 - F2: los puertos se abren en secuencia; hay que disparar al puerto correcto según el color que indica.
-- F3: el muro avanza hacia Byte; hay que romper sus ladrillos para hacerlo retroceder.
+- F3: el muro avanza hacia Byte y retrocede al dispararle a los ladrillos. El hueco seguro
+  alterna entre el puerto bajo y el medio cada 1,2 s.
 
 ### 4 · Troyano Real (Mundo 4)
 
