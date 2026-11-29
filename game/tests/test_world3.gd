@@ -213,28 +213,22 @@ func _test_boss(tree: SceneTree) -> void:
 	boss.call(&"_physics_process", 1.1)
 	check(core.invulnerable, "el aviso del puerto F1 conserva la invulnerabilidad")
 	boss.call(&"_physics_process", 0.6)
-	check(not core.invulnerable and core.global_position == Vector2(520, 176), "F1 abre su puerto central")
+	check(not core.invulnerable and core.global_position == Vector2(520, 288), "F1 abre primero el puerto bajo")
 	pool.fire(false, Vector2(450, 247), Vector2.RIGHT * 480.0)
 	for _frame: int in range(12):
 		await tree.physics_frame
 	check(health.current == 120.0, "el mundo absorbe las balas fuera del puerto")
-	player.position = Vector2(322, 249)
+	player.position = Vector2(322, 296)
 	player.set_physics_process(true)
 	for _frame: int in range(3):
 		await tree.physics_frame
-	Input.action_press(&"jump")
-	for _frame: int in range(30):
-		await tree.physics_frame
-		if player.position.y <= 194.0:
-			break
 	Input.action_press(&"shoot")
 	await tree.physics_frame
 	await tree.physics_frame
 	Input.action_release(&"shoot")
-	Input.action_release(&"jump")
 	for _frame: int in range(30):
 		await tree.physics_frame
-	check(health.current == 119.0, "Byte salta desde el chip y su disparo horizontal acierta por el puerto central")
+	check(health.current == 119.0, "El disparo horizontal desde el suelo acierta por el puerto bajo")
 	player.set_physics_process(false)
 	player.position = Vector2(64, 296)
 
@@ -260,7 +254,7 @@ func _test_boss(tree: SceneTree) -> void:
 	Engine.time_scale = 1.0
 	check(int(boss.get(&"phase")) == 3 and core.invulnerable and card.visible, "el 40 % inicia la fase de avance")
 	boss.call(&"_physics_process", 2.4)
-	check(core.global_position == Vector2(520, 176) and not core.invulnerable, "F3 expone el puerto central")
+	check(core.global_position == Vector2(520, 288) and not core.invulnerable, "F3 empieza por el puerto bajo")
 	boss.call(&"_physics_process", 5.0)
 	check(is_equal_approx(core.global_position.x, 400.0), "el núcleo avanza con el muro")
 	pool.fire(false, Vector2(320, 219), Vector2.RIGHT * 480.0)
