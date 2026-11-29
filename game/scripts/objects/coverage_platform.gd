@@ -6,6 +6,7 @@ const WARNING_TIME: float = 0.3
 const TileArt = preload("res://scripts/art/tile_art.gd")
 
 @export var router: NodePath
+@export var platform_size: Vector2 = SIZE
 @export_range(0.0, 1000.0, 1.0) var range_px: float = 160.0
 
 var _shape: CollisionShape2D
@@ -22,7 +23,7 @@ func _ready() -> void:
 	collision_mask = 0
 	_router = get_node_or_null(router) as Node2D if not router.is_empty() else null
 	_player = get_tree().get_first_node_in_group(&"player") as PacketPlayer
-	_shape = PQStyle.box_shape(SIZE)
+	_shape = PQStyle.box_shape(platform_size)
 	_shape.one_way_collision = true
 	_solid = _has_coverage()
 	_time_outside = 0.0 if _solid else WARNING_TIME
@@ -52,4 +53,4 @@ func _draw() -> void:
 		color.a = 0.35
 	elif _time_outside > 0.0:
 		color = PQStyle.AMBER
-	TileArt.chip(self, Rect2(-SIZE / 2, SIZE), color, color.a)
+	TileArt.chip(self, Rect2(-platform_size / 2.0, platform_size), color, color.a)

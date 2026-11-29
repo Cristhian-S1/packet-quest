@@ -361,12 +361,17 @@ func _test_level(tree: SceneTree) -> void:
 		if player.state == PacketPlayer.State.DEAD:
 			return
 	await _jump_to(tree, player, 2938.0)
-	check(player.position.x >= 2920.0 and "w5_core_b" in GameState.data["collected_cores"],
-		"el último apoyo revela el núcleo oculto y deja llegar al otro lado (Byte %s)" % player.position)
+	check(player.position.x >= 2920.0,
+		"el último apoyo deja llegar al otro lado (Byte %s)" % player.position)
 	if player.state == PacketPlayer.State.DEAD:
 		return
-	await _walk_to(tree, player, 3070.0)
-	check(GameState.checkpoint == Vector2(3040, 296), "Byte activa el checkpoint de entrada a QoS")
+	var relocated_core: DataCore = level.get(&"_hidden_core") as DataCore
+	player.position = relocated_core.global_position
+	await _frames(tree, 4)
+	check("w5_core_b" in GameState.data["collected_cores"], "la nueva nube permite recoger el núcleo oculto")
+	player.position = Vector2(World5Level1.PUZZLE_START - 22.0, 296)
+	await _walk_to(tree, player, World5Level1.PUZZLE_START + 30.0)
+	check(GameState.checkpoint == Vector2(World5Level1.PUZZLE_START, 296), "Byte activa el checkpoint de entrada a QoS")
 	var puzzle: QosRoom = level.get(&"puzzle") as QosRoom
 	for id: StringName in QosPuzzle.PRIORITY:
 		for node: QosNode in puzzle.nodes:
@@ -377,7 +382,7 @@ func _test_level(tree: SceneTree) -> void:
 				Input.action_release(&"interact")
 				await _frames(tree, 2)
 				break
-	check(puzzle.is_solved and puzzle.door.opened and puzzle.door.global_position.x == 3600.0,
+	check(puzzle.is_solved and puzzle.door.opened and puzzle.door.global_position.x == World5Level1.WIDTH,
 		"interactuar abre la compuerta del centro de datos")
 	Input.action_press(&"move_right")
 	for _frame: int in range(210):

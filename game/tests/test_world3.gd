@@ -325,10 +325,11 @@ func _test_level_route(tree: SceneTree) -> void:
 	check(player.position.x > pit_right and player.is_on_floor(), "Byte cruza el foso con salto y dash (posición %s)" % player.position)
 	await _cross_rule_lanes(tree, stage, player)
 
-	player.position = Vector2(2380, 296)
+	var puzzle_x: float = World3Level1.PUZZLE_START
+	player.position = Vector2(puzzle_x - 22.0, 296)
 	player.velocity = Vector2.ZERO
-	await _walk_to(tree, player, 2440.0)
-	check(GameState.checkpoint == Vector2(2400, 296), "caminar a la sala del puzle activa el checkpoint")
+	await _walk_to(tree, player, puzzle_x + 40.0)
+	check(GameState.checkpoint == Vector2(puzzle_x, 296), "caminar a la sala del puzle activa el checkpoint")
 	player.position = Vector2((pit_left + pit_right) / 2.0, 380.0)
 	for _frame: int in range(12):
 		await tree.physics_frame
@@ -337,7 +338,7 @@ func _test_level_route(tree: SceneTree) -> void:
 	await tree.scene_changed
 	stage = tree.current_scene as Node2D
 	player = stage.get(&"player") as PacketPlayer
-	check(player.position == Vector2(2400, 296), "reintentar reaparece en la sala del puzle")
+	check(player.position == Vector2(puzzle_x, 296), "reintentar reaparece en la sala del puzle")
 	# Aísla la interacción del retroceso y del hit-stop del Pop-up anterior al checkpoint.
 	player.invulnerability = 100.0
 

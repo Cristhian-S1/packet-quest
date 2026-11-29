@@ -1,15 +1,17 @@
 class_name World2Level1
 extends Node2D
 
-const WIDTH: int = 2880
+const WIDTH: int = 4320
 const FLOOR: float = 304.0
 const PIT_LEFT: float = 800.0
 const PIT_RIGHT: float = 1040.0
-const PUZZLE_START: float = 2400.0
+const EXTENSION_START: float = 2400.0
+const PUZZLE_START: float = WIDTH - 480.0
 const SPYWARE: PackedScene = preload("res://scenes/enemies/Spyware.tscn")
 const CABLE_PUZZLE: PackedScene = preload("res://scenes/puzzles/CablePuzzle.tscn")
 
 var player: PacketPlayer
+var extension: LevelExtension
 var puzzle: CablePuzzle
 var _transitioning: bool = false
 var _hidden_core: DataCore
@@ -25,13 +27,16 @@ func _ready() -> void:
 	StageBuilder.parallax(self, backdrop, WifiBackdrop.SKY, PQStyle.CYAN)
 	add_child(ProjectilePool.new())
 	StageBuilder.platform(self, Vector2(0, FLOOR), Vector2(PIT_LEFT, 56))
-	StageBuilder.platform(self, Vector2(PIT_RIGHT, FLOOR), Vector2(WIDTH - PIT_RIGHT, 56))
+	StageBuilder.platform(self, Vector2(PIT_RIGHT, FLOOR), Vector2(EXTENSION_START - PIT_RIGHT, 56))
 	StageBuilder.platform(self, Vector2(-16, 0), Vector2(16, 360))
 	player = StageBuilder.player(self, GameState.checkpoint, WIDTH)
 	player.fatal_pits = true
 	_build_waves()
 	_build_coverage()
 	_spawn_enemies()
+	extension = LevelExtension.append_to(self, 2, EXTENSION_START, PUZZLE_START, WIDTH)
+	_hidden_core = _add_core(&"w2_core_b", Vector2(extension.sections[1].gap.y + 22.0, 247))
+	_hidden_core.hide()
 	for x: float in [1920.0, PUZZLE_START]:
 		var checkpoint: PacketCheckpoint = PacketCheckpoint.new()
 		checkpoint.position = Vector2(x, 296)
@@ -64,8 +69,6 @@ func _build_coverage() -> void:
 	var east_router: Marker2D = _router(&"RouterEste", Vector2(2200, 257))
 	_coverage_platform(Vector2(2136, 260), east_router)
 	_coverage_platform(Vector2(2232, 223), east_router)
-	_hidden_core = _add_core(&"w2_core_b", Vector2(2232, 196))
-	_hidden_core.hide()
 
 func _router(node_name: StringName, center: Vector2) -> Marker2D:
 	var router: Marker2D = Marker2D.new()
@@ -107,7 +110,7 @@ func _signs() -> void:
 	PQStyle.label_at(self, "Mantente cerca del router para cruzar el foso.", Vector2(690, 130), 12)
 	PQStyle.label_at(self, "SEÑUELOS EN LA RED", Vector2(1300, 132), 16, PQStyle.MAGENTA)
 	PQStyle.label_at(self, "Punto de restauración", Vector2(1936, 174), 11, PQStyle.GREEN)
-	PQStyle.label_at(self, "Reina Wi-Fi →", Vector2(2760, 271), 11, PQStyle.AMBER)
+	PQStyle.label_at(self, "Reina Wi-Fi →", Vector2(WIDTH - 120, 271), 11, PQStyle.AMBER)
 
 func _physics_process(_delta: float) -> void:
 	if is_instance_valid(_hidden_core) and not _hidden_core.visible:

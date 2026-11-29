@@ -172,11 +172,11 @@ func run(scene_tree: SceneTree) -> PackedStringArray:
 		while node.direction != world.puzzle.solution[index]:
 			byte.interact()
 	check(world.puzzle.is_solved and world.puzzle.door.opened, "puzle inaccesible por interact")
-	check(world.puzzle.door.global_position.x == 2720, "compuerta desalineada con transición")
+	check(world.puzzle.door.global_position.x == World1Level1.WIDTH, "compuerta desalineada con transición")
 	# Exercise the real scene transition, death screen and checkpoint retry.
 	tree.current_scene = world
 	# Byte debe llegar caminando: el muro del borde no puede tapar la salida.
-	byte.global_position = Vector2(2680, 296)
+	byte.global_position = Vector2(World1Level1.WIDTH - 40.0, 296)
 	byte.velocity = Vector2.ZERO
 	Input.action_press("move_right")
 	await frames(60)

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const EXITS: Array[float] = [2710.0, 2880.0, 3040.0, 3200.0, 3590.0]
+const EXITS: Array[float] = [4070.0, 4320.0, 4560.0, 4800.0, 5390.0]
 var errors: PackedStringArray = []
 var finished: bool = false
 
