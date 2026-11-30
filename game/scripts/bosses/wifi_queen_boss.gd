@@ -270,6 +270,7 @@ func _defeat() -> void:
 	body.collision_layer = 0
 	body.remove_from_group(&"homing_target")
 	pool.clear_enemy()
+	VisualFX.explosion(body.global_position, PQStyle.MAGENTA, 3.0)
 	BossArt.show_restoration(card)
 	GameState.record_boss_clear(player.health)
 	StageBuilder.show_victory_stats(card)

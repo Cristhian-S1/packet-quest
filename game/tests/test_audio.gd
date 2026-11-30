@@ -45,8 +45,28 @@ func run(tree: SceneTree) -> PackedStringArray:
 	await _test_music_scenes(tree)
 	await _test_malwarex_music(tree)
 	await _test_music_render(tree)
+	_test_custom_music()
 	finished = true
 	return errors
+
+func _test_custom_music() -> void:
+	_check(AudioManager.load_custom_music(PackedStringArray(["user://test_no_existe.ogg"])) == null,
+		"sin archivo propio debe seguir la música procedural")
+	var path: String = "user://test_custom_music.wav"
+	var source: AudioStreamWAV = AudioStreamWAV.new()
+	source.format = AudioStreamWAV.FORMAT_16_BITS
+	source.mix_rate = 22050
+	var pcm: PackedByteArray = []
+	pcm.resize(4410 * 2)
+	for frame: int in range(4410):
+		pcm.encode_s16(frame * 2, roundi(sin(TAU * 440.0 * frame / 22050.0) * 8000.0))
+	source.data = pcm
+	source.save_to_wav(path)
+	var loaded: AudioStreamWAV = AudioManager.load_custom_music(
+		PackedStringArray(["user://test_no_existe.ogg", path])) as AudioStreamWAV
+	_check(loaded != null and loaded.loop_mode == AudioStreamWAV.LOOP_FORWARD and loaded.loop_end > 0,
+		"la música propia en WAV debe cargarse en bucle")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 func _test_sfx() -> void:
 	if not FileAccess.file_exists(SFX_CATALOG):

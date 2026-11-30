@@ -41,6 +41,10 @@ func _build(world: int, start: float, puzzle: float, end: float) -> void:
 		_add_checkpoint(sections[1].gap.y + 15.0, FLOOR)
 	else:
 		_add_checkpoint(second_gate - 14.0)
+	# Paquetes de expansión flotando a la altura de un salto: uno al empezar el nivel
+	# y otro al salir de la segunda cuarentena. Hay que saltar a propósito para cogerlos.
+	_add_expansion(1, Vector2(160.0, FLOOR - 58.0))
+	_add_expansion(2, Vector2(second_gate + ARENA_WIDTH + 12.0, FLOOR - 58.0))
 	var floor_start: float = start
 	for section: Section in sections:
 		if section.gap == Vector2.ZERO:
@@ -58,6 +62,12 @@ func _add_checkpoint(x: float, trigger_height: float = 40.0) -> void:
 	checkpoint.position = Vector2(x, 296)
 	checkpoint.trigger_height = trigger_height
 	add_child(checkpoint)
+
+func _add_expansion(number: int, pos: Vector2) -> void:
+	var packet: ExpansionPacket = ExpansionPacket.new()
+	packet.name = "ExpansionPacket%d" % number
+	packet.position = pos
+	add_child(packet)
 
 func _add_arena(world: int, number: int, x: float) -> void:
 	var arena: QuarantineArena = QuarantineArena.new()

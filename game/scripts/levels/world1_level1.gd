@@ -72,8 +72,6 @@ func _physics_process(_delta: float) -> void:
 		GameState.enter_boss()
 
 func _draw() -> void:
-	for pos: Vector2 in [Vector2(1312, 280), Vector2(1568, 264), Vector2(2080, 264)]:
-		draw_polyline(PackedVector2Array([pos + Vector2(-56, 0), pos + Vector2(0, -8), pos + Vector2(56, 0)]), PQStyle.EDGE, 2)
 	if extension != null:
 		var x: float = extension.sections[0].gap.y + 42.0
 		draw_line(Vector2(x, 240), Vector2(x, 280), Color(PQStyle.AMBER, 0.25), 1)

@@ -15,16 +15,17 @@ func _ready() -> void:
 	layer = 31
 	title("Opciones", PQStyle.CYAN, 24)
 	var settings_panel: PanelContainer = PanelContainer.new()
-	settings_panel.position = Vector2(136, 76)
+	settings_panel.position = Vector2(136, 70)
 	settings_panel.custom_minimum_size.x = 368
 	settings_panel.add_theme_stylebox_override("panel", PQStyle.panel(PQStyle.NIGHT, PQStyle.EDGE))
 	panel.add_child(settings_panel)
 	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 5)
+	_rows.add_theme_constant_override("separation", 4)
 	settings_panel.add_child(_rows)
 	_add_toggle("Sacudida de pantalla", "screen_shake")
 	_add_toggle("Reducir destellos", "reduce_flashes")
 	_add_toggle("Modo asistencia", "assist_mode")
+	_add_toggle("Pantalla completa (F11)", "fullscreen")
 	_add_slider("Música", "music_volume")
 	_add_slider("Efectos", "sfx_volume")
 	_controls_button = PQStyle.button(panel, "Controles", Vector2(136, 285), _open_controls, 180)
@@ -52,18 +53,25 @@ func _unhandled_input(event: InputEvent) -> void:
 func _add_toggle(label: String, key: String) -> void:
 	var toggle: CheckButton = CheckButton.new()
 	toggle.text = label
-	toggle.custom_minimum_size.y = 30
+	toggle.custom_minimum_size.y = 27
 	toggle.add_theme_font_size_override("font_size", 14)
-	toggle.add_theme_stylebox_override("normal", PQStyle.panel(PQStyle.BOARD, PQStyle.EDGE))
-	toggle.add_theme_stylebox_override("hover", PQStyle.panel(PQStyle.BOARD, PQStyle.CYAN))
-	toggle.add_theme_stylebox_override("pressed", PQStyle.panel(PQStyle.BOARD, PQStyle.EDGE))
-	toggle.add_theme_stylebox_override("hover_pressed", PQStyle.panel(PQStyle.BOARD, PQStyle.CYAN))
+	toggle.add_theme_stylebox_override("normal", _compact_panel(PQStyle.EDGE))
+	toggle.add_theme_stylebox_override("hover", _compact_panel(PQStyle.CYAN))
+	toggle.add_theme_stylebox_override("pressed", _compact_panel(PQStyle.EDGE))
+	toggle.add_theme_stylebox_override("hover_pressed", _compact_panel(PQStyle.CYAN))
 	toggle.add_theme_stylebox_override("focus", _focus_border())
 	toggle.set_pressed_no_signal(bool(GameState.settings[key]))
 	PQStyle.menu_feedback(toggle)
 	toggle.toggled.connect(_toggle_changed.bind(key, toggle))
 	_rows.add_child(toggle)
 	_focus_order.append(toggle)
+
+## Panel de interruptor con menos margen vertical para que quepan cuatro sobre los botones.
+func _compact_panel(border: Color) -> StyleBoxFlat:
+	var style: StyleBoxFlat = PQStyle.panel(PQStyle.BOARD, border)
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
 
 func _add_slider(label: String, key: String) -> void:
 	var row: HBoxContainer = HBoxContainer.new()

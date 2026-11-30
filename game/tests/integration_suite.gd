@@ -199,7 +199,7 @@ func run(scene_tree: SceneTree) -> PackedStringArray:
 	tree.current_scene = null
 	retry_boss.queue_free()
 	await tree.process_frame
-	# Offscreen enemies cannot fire; worms only telegraph after damage.
+	# Offscreen enemies cannot fire; worms split after damage and shoot Byte on sight.
 	var arena: Node2D = Node2D.new()
 	tree.root.add_child(arena)
 	pool = ProjectilePool.new()
@@ -211,16 +211,30 @@ func run(scene_tree: SceneTree) -> PackedStringArray:
 	arena.add_child(popup)
 	await frames(150)
 	check(_count_active(pool.enemy_bullets) == 0, "Pop-up dispara fuera de pantalla")
+	# Fuera de su alcance de visión (≈ 500 px de Byte) solo ataca al recibir daño.
 	var worm: NetworkWorm = NetworkWorm.new()
-	worm.position = Vector2(200, 280)
+	worm.position = Vector2(560, 280)
 	arena.add_child(worm)
 	await frames(30)
-	check(worm.state == EnemyBase.State.IDLE, "Gusano dispara sin recibir daño")
+	check(worm.state == EnemyBase.State.IDLE, "Gusano dispara sin ver a Byte ni recibir daño")
 	worm.take_damage(1, Vector2.ZERO)
 	await frames(2)
 	check(worm.state == EnemyBase.State.TELEGRAPH, "Gusano no avisa tras daño")
 	await frames(20)
 	check(_count_active(pool.enemy_bullets) == 2, "Gusano no suelta dos paquetes")
+	pool.clear_enemy()
+	# A ≈ 170 px ve a Byte: avisa y le dispara un único paquete dirigido.
+	var watcher: NetworkWorm = NetworkWorm.new()
+	watcher.position = Vector2(200, 280)
+	arena.add_child(watcher)
+	await frames(2)
+	check(watcher.state == EnemyBase.State.TELEGRAPH, "Gusano no avisa al ver a Byte")
+	await frames(20)
+	var aimed: Array[Projectile] = pool.enemy_bullets.filter(func(b: Projectile) -> bool: return b.active)
+	check(aimed.size() == 1, "Gusano no dispara un paquete al ver a Byte (%d)" % aimed.size())
+	if aimed.size() == 1:
+		var expected: Vector2 = watcher.global_position.direction_to(byte.global_position)
+		check(aimed[0].velocity.normalized().dot(expected) > 0.95, "el paquete del Gusano no apunta a Byte")
 	arena.queue_free()
 	await tree.process_frame
 	# A single enemy bullet removes exactly 1 PV through the body raycast.

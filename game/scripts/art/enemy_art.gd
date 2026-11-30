@@ -5,6 +5,7 @@ const SHELL: Color = Color("492348")
 const SHADOW: Color = Color("25152f")
 const LIGHT: Color = Color("ffb3eb")
 const METAL: Color = Color("8799b8")
+const WING: Color = Color("ffd6f6")
 const STEP: Array[int] = [0, -1, -2, -1]
 
 static func tint(flash: float, reduce_flashes: bool) -> Color:
@@ -56,6 +57,31 @@ static func worm(canvas: Node2D, pose: StringName, tick: int, ink: Color, facing
 	if pose == &"warning":
 		for side: int in [-1, 1]:
 			canvas.draw_line(Vector2(side * 5, -9), Vector2(side * 9, -13), PQStyle.RED, 2)
+
+## Alas translúcidas de insecto. `flap` va de -1 (abajo) a 1 (arriba).
+static func wings(canvas: Node2D, flap: float, ink: Color, facing: float, alarm: bool) -> void:
+	canvas.draw_set_transform(Vector2.ZERO, 0, Vector2(facing, 1))
+	var lift: float = 0.3 + 0.7 * (flap * 0.5 + 0.5)
+	var membrane: Color = Color(PQStyle.RED if alarm else WING, 0.36)
+	for root_x: float in [-8.0, 2.0]:
+		var base: Vector2 = Vector2(root_x, -4)
+		var tip: Vector2 = base + Vector2(-4, -12 * lift)
+		var rear: Vector2 = base + Vector2(-9, -5 * lift)
+		var outline: PackedVector2Array = [base, base + Vector2(3, 0), tip + Vector2(2, 0), tip, rear, base]
+		canvas.draw_colored_polygon(outline.slice(0, 5), membrane)
+		canvas.draw_polyline(outline, Color(ink, 0.85), 1.0)
+		canvas.draw_line(base + Vector2(1, 0), tip + Vector2(1, 1), Color(LIGHT, 0.5), 1.0)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+## Sombra en el suelo bajo un enemigo volador; se encoge y aclara con la altura.
+static func flight_shadow(canvas: Node2D, ground: float, altitude: float) -> void:
+	if ground <= 8.0:
+		return
+	var near: float = 1.0 - clampf((ground - 8.0) / maxf(altitude * 2.5, 1.0), 0.0, 0.7)
+	canvas.draw_set_transform(Vector2(0, ground), 0.0, Vector2(1.0, 0.3))
+	canvas.draw_circle(Vector2.ZERO, 12.0 * near, Color(0, 0, 0, 0.18 * near))
+	canvas.draw_circle(Vector2.ZERO, 7.0 * near, Color(0, 0, 0, 0.2 * near))
+	canvas.draw_set_transform(Vector2.ZERO)
 
 static func spyware(canvas: Node2D, pose: StringName, tick: int, ink: Color, facing: float) -> void:
 	var crouch: float = 2.0 if pose == &"warning" else 0.0

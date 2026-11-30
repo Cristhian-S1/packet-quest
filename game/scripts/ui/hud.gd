@@ -35,6 +35,8 @@ func _ready() -> void:
 	Events.checkpoint_reached.connect(_checkpoint)
 	Events.core_collected.connect(_core)
 	Events.impact.connect(_impact)
+	if player != null:
+		player.size_changed.connect(_size_changed)
 	GameState.settings_changed.connect(_settings_changed)
 	_settings_changed("")
 	_update_level_progress()
@@ -76,7 +78,8 @@ func _draw_hud() -> void:
 	canvas.draw_line(Vector2(16, 41), Vector2(624, 41), PQStyle.CHIP, 1)
 	if not is_instance_valid(player):
 		return
-	canvas.draw_string(ThemeDB.fallback_font, Vector2(16, 14), "BYTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PQStyle.CYAN)
+	canvas.draw_string(ThemeDB.fallback_font, Vector2(16, 14), player.size_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 9,
+		PQStyle.AMBER if player.size_level > 0 else PQStyle.CYAN)
 	for index: int in range(int(player.health.max_health)):
 		var height: float = 7 + index * 4
 		canvas.draw_rect(Rect2(16 + index * 10, 34 - height, 7, height), PQStyle.CYAN if player.health.current > index else PQStyle.CHIP)
@@ -102,15 +105,28 @@ func _death() -> void:
 	add_child(preload("res://scenes/ui/DeathScreen.tscn").instantiate())
 
 func _checkpoint(_pos: Vector2) -> void:
+	notice.add_theme_color_override("font_color", PQStyle.GREEN)
 	notice.text = "Punto de restauración conectado"
 	notice_time = 3
 
+func _size_changed(level: int, grew: bool) -> void:
+	var size_name: String = PacketPlayer.SIZE_NAMES[level]
+	if grew:
+		var damage: float = PacketPlayer.SIZE_DAMAGE[level]
+		var factor: String = str(int(damage)) if is_equal_approx(damage, roundf(damage)) else str(damage).replace(".", ",")
+		notice.text = "¡%s!  Daño ×%s  ·  aguanta un golpe" % [size_name, factor]
+	else:
+		notice.text = "Golpe absorbido  ·  vuelves a %s" % size_name
+	notice.add_theme_color_override("font_color", PQStyle.AMBER if grew else PQStyle.RED)
+	notice_time = 3
+
 func _core(_id: StringName) -> void:
+	notice.add_theme_color_override("font_color", PQStyle.GREEN)
 	notice.text = "+1 núcleo de datos · Progreso guardado"
 	notice_time = 3
 
 func _impact(duration: float, _shake: float) -> void:
-	if duration <= 0 or get_tree().paused:
+	if duration <= 0 or not is_inside_tree() or get_tree().paused:
 		return
 	hit_stop_frames = maxi(hit_stop_frames, ceili(duration * 60.0))
 	_stopping = true

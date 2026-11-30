@@ -1,7 +1,8 @@
 extends RefCounted
 
 const OPTIONS: String = "res://scenes/ui/OptionsMenu.tscn"
-const TOGGLES: Dictionary[String, bool] = {"screen_shake": false, "reduce_flashes": true, "assist_mode": true}
+const TOGGLES: Dictionary[String, bool] = {"screen_shake": false, "reduce_flashes": true, "assist_mode": true,
+	"fullscreen": true}
 var errors: PackedStringArray = []
 var finished: bool = false
 
@@ -164,7 +165,8 @@ func _close_options(tree: SceneTree, menu: Node, opener: Button, source: String)
 		var focus: Button = _focused(tree) as Button
 		errors.append("Opciones no se abrió desde %s; foco %s" % [source, focus.text if focus != null else str(_focused(tree))])
 		return
-	for index: int in range(6):
+	# Interruptores, dos deslizadores y Controles quedan antes de Volver.
+	for index: int in range(TOGGLES.size() + 3):
 		await _tap(tree, &"ui_down")
 	var back: Button = _focused(tree) as Button
 	_check(back != null and back.text == "Volver", "Volver debe tener foco tras los ajustes y Controles")

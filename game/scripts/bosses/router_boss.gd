@@ -217,6 +217,7 @@ func _defeat() -> void:
 	invulnerable = true
 	pool.clear_enemy()
 	body.collision_layer = 0
+	VisualFX.explosion(body.global_position, PQStyle.MAGENTA, 3.0)
 	BossArt.show_restoration(card)
 	GameState.boss_progress = 1.0
 	GameState.record_boss_clear(player.health)

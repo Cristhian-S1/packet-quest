@@ -8,6 +8,8 @@ const RUN_FEET: Array[Vector2i] = [Vector2i(-5, 4), Vector2i(-3, 3), Vector2i(0,
 	Vector2i(4, -5), Vector2i(3, -3), Vector2i(1, 0)]
 const DEATH_TIME: float = 0.42
 const RECOIL_TIME: float = 0.10
+## Altura de los pies: Byte crece desde este punto para no despegarse del suelo.
+const FEET_Y: float = 8.0
 
 static func frame(pose: StringName, age: float) -> int:
 	match pose:
@@ -20,7 +22,7 @@ static func frame(pose: StringName, age: float) -> int:
 
 static func draw_byte(canvas: Node2D, pose: StringName, tick: int, facing: float, aim: Vector2,
 		dash_direction: Vector2, recoil: float, hurt: float, protection: float,
-		death_age: float, shield: bool, reduce_flashes: bool) -> void:
+		death_age: float, shield: bool, reduce_flashes: bool, squash: float = 0.0, size: float = 1.0) -> void:
 	if pose == &"dead":
 		Motion.pixels(canvas, Vector2.ZERO, death_age / DEATH_TIME, 30.0, 16, PQStyle.CYAN, GLINT)
 		return
@@ -53,21 +55,41 @@ static func draw_byte(canvas: Node2D, pose: StringName, tick: int, facing: float
 			offset.x = -facing * 2
 			scale *= Vector2(1.05, 0.9)
 			feet = Vector2i(-6, 5)
+	if squash > 0.0 and pose != &"dash":
+		# Aplastamiento al aterrizar: se ensancha y baja sin despegar los pies del suelo.
+		var k: float = squash * squash
+		scale *= Vector2(1.0 + 0.28 * k, 1.0 - 0.24 * k)
+		offset.y += 2.0 * k
 	var tint: Color = PQStyle.CYAN.lerp(GLINT, Motion.hit_strength(hurt, reduce_flashes))
-	canvas.draw_set_transform(offset, angle, scale)
+	var base: Transform2D = grown(size)
+	canvas.draw_set_transform_matrix(base * Transform2D(angle, scale, 0.0, offset))
 	_foot(canvas, feet.x, foot_lift.x, MID)
 	_foot(canvas, feet.y, foot_lift.y, tint)
 	_shell(canvas, tint, pose == &"hurt")
-	canvas.draw_set_transform(Vector2.ZERO)
+	if size > 1.05:
+		_size_badge(canvas, size, tint)
+	canvas.draw_set_transform_matrix(base)
 	_cannon(canvas, aim, recoil, reduce_flashes)
 	if protection > 0.0 and pose != &"dash":
 		for side: float in [-1.0, 1.0]:
 			canvas.draw_rect(Rect2(side * 9 - 1, -8, 2, 2), Color(PQStyle.CYAN, 0.64))
 	if shield:
-		_firewall(canvas, facing)
+		_firewall(canvas, facing, base)
+	canvas.draw_set_transform(Vector2.ZERO)
 
-static func draw_trail(canvas: Node2D, point: Vector2, direction: Vector2, alpha: float) -> void:
-	canvas.draw_set_transform(point.round(), direction.angle())
+## Escala `size` con el pivote en los pies.
+static func grown(size: float) -> Transform2D:
+	return Transform2D(0.0, Vector2(size, size), 0.0, Vector2(0.0, FEET_Y * (1.0 - size)))
+
+## Marca de tamaño en la carcasa: una barra ámbar (Kilobyte) o dos (Megabyte).
+static func _size_badge(canvas: Node2D, size: float, tint: Color) -> void:
+	var bars: int = 2 if size > 1.45 else 1
+	for index: int in range(bars):
+		canvas.draw_rect(Rect2(-6 + index * 3, -7, 2, 1), PQStyle.AMBER)
+	canvas.draw_rect(Rect2(6, -4, 1, 4), tint.lightened(0.3))
+
+static func draw_trail(canvas: Node2D, point: Vector2, direction: Vector2, alpha: float, size: float = 1.0) -> void:
+	canvas.draw_set_transform(point.round(), direction.angle(), Vector2(size, size))
 	canvas.draw_rect(Rect2(-10, -4, 18, 8), Color(SHADE, alpha))
 	canvas.draw_rect(Rect2(-13, -2, 18, 4), Color(PQStyle.CYAN, alpha))
 	canvas.draw_rect(Rect2(-15, 3, 4, 1), Color(GLINT, alpha))
@@ -113,8 +135,8 @@ static func _cannon(canvas: Node2D, aim: Vector2, recoil: float, reduce_flashes:
 		canvas.draw_rect(Rect2(tip - Vector2(1, 1), Vector2(2, 2)), GLINT)
 		canvas.draw_rect(Rect2((tip + aim * 3.0).round(), Vector2.ONE), Color(GLINT, 0.6))
 
-static func _firewall(canvas: Node2D, facing: float) -> void:
-	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1))
+static func _firewall(canvas: Node2D, facing: float, base: Transform2D = Transform2D.IDENTITY) -> void:
+	canvas.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(facing, 1), 0.0, Vector2.ZERO))
 	var contour: PackedVector2Array = [Vector2(9, -14), Vector2(13, -14), Vector2(17, -10),
 		Vector2(17, -7), Vector2(20, -4), Vector2(20, 4), Vector2(17, 7),
 		Vector2(17, 10), Vector2(13, 14), Vector2(9, 14)]

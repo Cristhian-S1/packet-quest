@@ -10,8 +10,8 @@ func defaults() -> Dictionary:
 		"unlocked_boss_rush": false,
 		"data_cores": 0, "collected_cores": [], "owned_upgrades": [],
 		"equipped": {"weapons": ["packet"], "passive": ""},
-		"settings": {"screen_shake": true, "reduce_flashes": false,
-			"assist_mode": false, "music_volume": 0.8, "sfx_volume": 0.9, "bindings": {}},
+		"settings": {"screen_shake": true, "reduce_flashes": false, "assist_mode": false,
+			"fullscreen": false, "music_volume": 0.8, "sfx_volume": 0.9, "bindings": {}},
 		"stats": {"deaths": {}, "play_time_s": 0.0, "boss_rush": {"best_bosses": 0, "best_time_s": null}}
 	}
 	_migrate_levels(data)
@@ -92,6 +92,9 @@ func load_game(path: String = "") -> Dictionary:
 		stats["boss_rush"] = {"best_bosses": count, "best_time_s": best_time}
 	else:
 		stats["boss_rush"] = base["stats"]["boss_rush"]
+	# Ajuste añadido después de la versión 1: las partidas sin él empiezan en ventana.
+	var fullscreen: Variant = data["settings"].get("fullscreen", false)
+	data["settings"]["fullscreen"] = fullscreen is bool and fullscreen == true
 	data["settings"]["bindings"] = InputBindings.validated(data["settings"].get("bindings", {}))
 	_migrate_levels(data)
 	return data

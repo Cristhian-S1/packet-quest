@@ -307,6 +307,7 @@ func _defeat() -> void:
 	_timer = 0.8
 	var origin: Vector2 = _wall.to_global(Vector2(14, core.position.y))
 	_restoration_origin = to_local(origin)
+	VisualFX.explosion(origin, PQStyle.RED, 3.0)
 	_set_port(-1.0)
 	_clear_attacks()
 	_wall.hide()

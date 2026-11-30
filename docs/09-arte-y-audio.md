@@ -34,7 +34,7 @@
 
 | Tipo | Dirección | Fuente |
 |---|---|---|
-| Música | Chiptune / synthwave. Un tema por mundo a 120–140 BPM y uno por jefe a 130–150 BPM. | Composición propia en `MusicCatalog` |
+| Música | Electrónica retro (synthwave / electro de los 80): bombo a negras con sidechain, palmas, charles en semicorcheas, bajo de octavas rodante, arpegio de pulso, colchón de sierras y melodía de pulso doble con eco. Un tema por mundo a 120–140 BPM y uno por jefe a 130–150 BPM. | Composición propia en `MusicCatalog`, síntesis en `MusicSynth` |
 | SFX | Sonidos de módem, clics de teclado, pitidos de router y barridos digitales. | Síntesis procedural en `SfxCatalog` |
 | Avisos | Sonido fijo por tipo de enemigo común y por tipo de ataque de jefe, acompañado de una señal con forma. | Síntesis procedural en `SfxCatalog` |
 

@@ -106,6 +106,7 @@ func _die() -> void:
 	collision_layer = 0
 	remove_from_group("homing_target")
 	Events.impact.emit(0.03, 0.0)
+	VisualFX.explosion(global_position, PQStyle.MAGENTA)
 	if player != null and randf() < 0.1:
 		var cache: DataCore = DataCore.new()
 		cache.cache_fragment = true

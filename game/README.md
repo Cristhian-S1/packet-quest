@@ -29,6 +29,9 @@ Recorre Red Local, supera sus cuarentenas y conecta la ruta de tres nodos para e
 | Interactuar a 24 px | E | Y / Triángulo |
 | Cambiar arma | Q | Select / Back |
 | Pausar / continuar | Esc | Start |
+| Pantalla completa (también en Opciones) | F11, Alt+Intro | — |
+
+En pantalla completa el juego mantiene la escala entera: en una pantalla de 2560×1600 se dibuja a ×4 (2560×1440) en lugar de ×2, con textos y efectos más nítidos. `settings.fullscreen` es opcional en el guardado: las partidas anteriores cargan en ventana.
 
 El dash recorre 72 px en 0,18 s, protege durante 0,15 s y se recarga en 0,6 s. Hay un dash aéreo por salto. El firewall impide disparar, reduce la velocidad a la mitad y solo bloquea proyectiles que llegan por delante. Q alterna entre las 2 armas equipadas (Paquete, Ráfaga triple o Ping).
 
@@ -207,3 +210,33 @@ bash tools/run-e2e.sh
 ```
 
 [Capturas de M16](../docs/capturas/m16/)
+
+## Efectos visuales (iluminación, bloom y partículas)
+
+- El juego se dibuja a la resolución de la ventana (`stretch/mode = canvas_items`) con la misma lógica de 640×360: texto, luces y partículas se ven nítidos y el pixel art conserva su escala entera.
+- El autoload `VisualFX` (`scripts/autoload/visual_fx.gd`) añade dos pasadas de pantalla:
+  - `shaders/world_light.gdshader` (capa 5, bajo el HUD): luz ambiente, luz de Byte, reflejo de color de los neones cercanos, viñeta y una aberración cromática leve. Los colores brillantes se tratan como emisivos y no se oscurecen, así que la legibilidad por color se mantiene.
+  - `shaders/final_bloom.gdshader` (capa 128): bloom de neón y grano fino sobre toda la imagen.
+- Partículas: chispas al impactar balas y al bloquear con el firewall, explosión con destello y humo al destruir enemigos y jefes, polvo al saltar, aterrizar y hacer dash, y motas flotando en el aire. Byte proyecta una sombra que se atenúa con la altura y se aplasta al aterrizar.
+- **Reducir destellos** baja el bloom y el número de partículas, congela el grano y quita la aberración.
+- En modo headless `VisualFX` no crea nada, así que las pruebas siguen siendo deterministas.
+
+## Crecimiento de Byte y gusanos voladores
+
+- **Paquetes de expansión** (chip ámbar con flecha, `scripts/objects/expansion_packet.gd`): cada nivel tiene dos, flotando a la altura de un salto (uno al empezar y otro al salir de la segunda cuarentena). Hacen crecer a Byte: **BYTE → KILOBYTE → MEGABYTE**.
+
+| Tamaño | Escala | Daño | Al recibir un golpe |
+|---|---:|---:|---|
+| BYTE | ×1 | ×1 | Pierde 1 PV |
+| KILOBYTE | ×1,3 | ×1,5 | Vuelve a BYTE sin perder vida |
+| MEGABYTE | ×1,6 | ×2 | Vuelve a KILOBYTE sin perder vida |
+
+- En MEGABYTE, un paquete recarga el firewall. El tamaño se conserva del nivel al jefe y se pierde al morir o al empezar otra partida (`GameState.byte_size`, no se guarda en disco). El HUD muestra el tamaño actual en lugar de «BYTE».
+- El cuerpo de colisión no cambia: Byte cabe por los mismos huecos en cualquier tamaño. Las balas crecen con él.
+- **Gusanos voladores:** los gusanos (normales y blindados) vuelan con alas a 80 px sobre su punto de colocación, con un vaivén de 7 px. Un salto normal pasa por debajo sin tocarlos; se les dispara apuntando arriba o en diagonal. Si ven a Byte (a menos de 200 px y sin terreno en medio) le disparan un paquete dirigido cada ~1,9 s; al recibir daño siguen soltando dos paquetes en arco, ahora desde el aire.
+- Prueba: `tests/test_growth.gd`.
+
+## Música
+
+- La música es procedural (`scripts/audio/music_synth.gd`), en estilo electrónica retro: bombo con sidechain, palmas, charles, bajo de octavas, arpegios, colchón de sierras y melodía con eco.
+- Se puede sustituir por un archivo propio en `assets/music/fondo.ogg|mp3|wav`, que queda fuera de git (ver `assets/music/LEEME.md`).

@@ -5,6 +5,13 @@ const WARNING_VOICES: int = 4
 const ENEMY_WARNING_VOICES: int = 2
 const MUSIC_FADE: float = 0.28
 const MUSIC_GAIN: float = 0.8
+## Música de fondo propia opcional (ver assets/music/LEEME.md). Si existe, sustituye a la
+## procedural en todo el juego y sigue sonando sin reiniciarse al cambiar de escena.
+const CUSTOM_MUSIC_PATHS: PackedStringArray = [
+	"res://assets/music/fondo.ogg", "res://assets/music/fondo.mp3", "res://assets/music/fondo.wav",
+]
+## Un tema masterizado comercialmente suena bastante más fuerte que el sintetizado.
+const CUSTOM_MUSIC_GAIN: float = 0.45
 
 var last_sfx: StringName = &""
 var last_music: StringName = &""
@@ -22,6 +29,7 @@ var _music_players: Array[AudioStreamPlayer] = []
 var _active_player: int = -1
 var _playing_music: StringName = &""
 var _music_fade: Tween
+var _custom_music: AudioStream
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -46,6 +54,33 @@ func _ready() -> void:
 			player.volume_linear = 0.0
 			add_child(player)
 			_music_players.append(player)
+		_custom_music = load_custom_music(CUSTOM_MUSIC_PATHS)
+
+## Carga en bucle el primer archivo de música existente de `paths` (.ogg, .mp3 o .wav).
+func load_custom_music(paths: PackedStringArray) -> AudioStream:
+	for path: String in paths:
+		if not FileAccess.file_exists(path):
+			continue
+		var stream: AudioStream = null
+		match path.get_extension().to_lower():
+			"ogg":
+				var ogg: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(path)
+				if ogg != null:
+					ogg.loop = true
+				stream = ogg
+			"mp3":
+				var mp3: AudioStreamMP3 = AudioStreamMP3.load_from_file(path)
+				if mp3 != null:
+					mp3.loop = true
+				stream = mp3
+			"wav":
+				stream = AudioStreamWAV.load_from_file(path,
+					{"edit/loop_mode": 2, "edit/loop_begin": 0, "edit/loop_end": -1})
+		if stream != null:
+			print("Música de fondo propia: %s" % path)
+			return stream
+		push_warning("No se pudo leer la música propia %s; se usa la procedural." % path)
+	return null
 
 func _exit_tree() -> void:
 	if _music_cache != null:
@@ -148,9 +183,19 @@ func play_music(id: StringName) -> void:
 	if id == last_music or not MusicCatalog.SCORES.has(id):
 		return
 	last_music = id
-	if not _headless:
-		_music_cache.request(id)
-		set_process(true)
+	if _headless:
+		return
+	if _custom_music != null:
+		_play_custom_music()
+		return
+	_music_cache.request(id)
+	set_process(true)
+
+func _play_custom_music() -> void:
+	if _active_player != -1 and _music_players[_active_player].stream == _custom_music:
+		_playing_music = last_music
+		return
+	_crossfade(_custom_music, 0 if _active_player == -1 else 1 - _active_player, CUSTOM_MUSIC_GAIN)
 
 func _process(_delta: float) -> void:
 	var stream: AudioStreamWAV = _music_cache.poll()
@@ -163,7 +208,7 @@ func _process(_delta: float) -> void:
 	if last_music == _playing_music and not _music_cache.is_rendering():
 		set_process(false)
 
-func _crossfade(stream: AudioStreamWAV, spare: int) -> void:
+func _crossfade(stream: AudioStream, spare: int, gain: float = MUSIC_GAIN) -> void:
 	if _music_fade != null:
 		_music_fade.kill()
 	var incoming: AudioStreamPlayer = _music_players[spare]
@@ -172,7 +217,7 @@ func _crossfade(stream: AudioStreamWAV, spare: int) -> void:
 		incoming.volume_linear = 0.0
 		incoming.play()
 	_music_fade = create_tween().set_parallel().set_ignore_time_scale(true)
-	_music_fade.tween_property(incoming, "volume_linear", MUSIC_GAIN, MUSIC_FADE)
+	_music_fade.tween_property(incoming, "volume_linear", gain, MUSIC_FADE)
 	if _active_player != -1:
 		var outgoing: AudioStreamPlayer = _music_players[_active_player]
 		_music_fade.tween_property(outgoing, "volume_linear", 0.0, MUSIC_FADE)

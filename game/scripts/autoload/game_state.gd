@@ -51,6 +51,9 @@ var boss_rush_defeated: int = 0
 var boss_rush_hp: float = -1.0
 var boss_rush_record: bool = false
 var _campaign_world: int = 1
+## Tamaño de Byte en la partida (0 Byte, 1 Kilobyte, 2 Megabyte). Solo dura la sesión:
+## se conserva del nivel al jefe y se pierde al morir o al empezar otra partida.
+var byte_size: int = 0
 var settings: Dictionary:
 	get:
 		return data.get("settings", {})
@@ -129,6 +132,7 @@ func start_run(world: int = 1) -> void:
 	boss_progress = 0.0
 	level_progress = 0.0
 	level_record = false
+	byte_size = 0
 	_reset_attempt()
 	playing = true
 	change_scene(current_level)
@@ -176,6 +180,7 @@ func collect_core(id: StringName) -> bool:
 	return true
 
 func record_death() -> void:
+	byte_size = 0
 	if boss_rush_active:
 		end_boss_rush()
 		return
@@ -242,6 +247,7 @@ func start_boss_rush() -> void:
 	boss_rush_defeated = 0
 	boss_rush_hp = -1.0
 	boss_rush_record = false
+	byte_size = 0
 	_enter_rush_boss(1)
 
 func _enter_rush_boss(world: int) -> void:

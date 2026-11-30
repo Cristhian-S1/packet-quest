@@ -22,6 +22,8 @@ var can_hop: bool = false
 var hopped: bool = false
 var horizontal_bounces: int = 0
 var enemy_color: Color = PQStyle.PINK
+## Escala visual de las balas de Byte según su tamaño (Kilobyte/Megabyte).
+var power: float = 1.0
 ## Reutilizados en _physics_process para no asignar memoria por frame.
 var ray: PhysicsRayQueryParameters2D
 var cull_rect: Rect2 = Rect2()
@@ -54,6 +56,7 @@ func launch(at: Vector2, speed: Vector2, amount: float, gravity_vector: Vector2 
 	hopped = false
 	horizontal_bounces = 0
 	enemy_color = PQStyle.PINK
+	power = 1.0
 	homing_turn_rad = 0.0
 	marks = false
 	visible = true
@@ -105,6 +108,8 @@ func _physics_process(delta: float) -> void:
 			target.set("marked", true)
 		if not enemy:
 			AudioManager.play_sfx(&"impact")
+		var bounce: Vector2 = normal if normal != Vector2.ZERO else -velocity.normalized()
+		VisualFX.sparks(Vector2(hit["position"]), bounce, enemy_color if enemy else PQStyle.CYAN)
 		if target.has_method("receive_projectile"):
 			target.call("receive_projectile", amount, global_position, velocity)
 		elif target.has_method("take_damage"):
@@ -176,5 +181,9 @@ func _draw() -> void:
 		draw_rect(Rect2(-3, -4, 6, 8), enemy_color)
 		draw_rect(Rect2(-2, -2, 4, 4), Color.WHITE)
 	else:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(power, power))
 		draw_line(-velocity.normalized() * 7, Vector2.ZERO, Color(PQStyle.CYAN, 0.3), 4)
 		draw_rect(Rect2(-3, -2, 6, 4), PQStyle.CYAN)
+		if power > 1.05:
+			draw_rect(Rect2(-1, -1, 2, 2), Color.WHITE)
+		draw_set_transform(Vector2.ZERO)

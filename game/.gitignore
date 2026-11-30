@@ -1,2 +1,6 @@
 .godot/
 *.tmp
+# Música de fondo propia (puede tener derechos de autor): solo en local.
+assets/music/*
+!assets/music/.gdignore
+!assets/music/LEEME.md

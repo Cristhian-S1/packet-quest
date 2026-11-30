@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal health_changed(current: float, maximum: float)
 signal shield_changed(current: float, maximum: float)
+signal size_changed(level: int, grew: bool)
 enum State { IDLE, RUN, JUMP, FALL, DASH, SHIELD, HURT, DEAD }
 
 const ByteArt = preload("res://scripts/art/byte_art.gd")
@@ -76,6 +77,22 @@ var marker_active: bool = false
 var slowdown_available: bool = false
 var slowdown_left: float = 0.0
 var _base: Dictionary = {}
+## Solo visual: aplastamiento al aterrizar y distancia al suelo para la sombra.
+const LAND_SQUASH_TIME: float = 0.14
+var land_squash: float = 0.0
+var shadow_depth: float = -1.0
+var _shadow_ray: PhysicsRayQueryParameters2D
+## Crecimiento con paquetes de expansión: Byte → Kilobyte → Megabyte. Cada tamaño
+## hace más daño y absorbe un golpe (se encoge en vez de perder vida). El cuerpo de
+## colisión no cambia, así que Byte cabe por los mismos huecos en cualquier tamaño.
+const SIZE_NAMES: Array[String] = ["BYTE", "KILOBYTE", "MEGABYTE"]
+const SIZE_SCALES: Array[float] = [1.0, 1.3, 1.6]
+const SIZE_DAMAGE: Array[float] = [1.0, 1.5, 2.0]
+const MAX_SIZE: int = 2
+const SIZE_CHANGE_TIME: float = 0.5
+var size_level: int = 0
+var size_change_left: float = 0.0
+var _size_from: float = 1.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -118,6 +135,8 @@ func _ready() -> void:
 	health.changed.connect(_check_slowdown)
 	apply_progression(GameState.data)
 	GameState.settings_changed.connect(_settings_changed)
+	if GameState.playing:
+		size_level = clampi(GameState.byte_size, 0, MAX_SIZE)
 
 ## Configura armas y mejoras desde save.json. Idempotente: parte siempre de los
 ## valores base del Inspector. Se llama al empezar el nivel, así que llena la vida.
@@ -175,6 +194,8 @@ func _physics_process(delta: float) -> void:
 	tick_slowdown(delta)
 	animation_time += delta
 	art_shot_left = maxf(0.0, art_shot_left - delta)
+	land_squash = maxf(0.0, land_squash - delta)
+	size_change_left = maxf(0.0, size_change_left - delta)
 	queue_redraw()
 	if state == State.DEAD:
 		external_push = Vector2.ZERO
@@ -213,6 +234,7 @@ func _physics_process(delta: float) -> void:
 		state = State.DASH
 		trails.clear()
 		AudioManager.play_sfx(&"dash")
+		VisualFX.dust(global_position + Vector2(0, 6), 6, -dash_vector)
 	shield_active = Input.is_action_pressed("shield") and shield_broken <= 0 and shield_meter > 0 and dash_left <= 0 and hurt_left <= 0
 	_update_shield(delta)
 	if dash_left > 0:
@@ -236,6 +258,7 @@ func _physics_process(delta: float) -> void:
 			buffered_jump = 0
 			coyote = 0
 			AudioManager.play_sfx(&"jump")
+			VisualFX.dust(global_position + Vector2(0, 7), 4)
 		if Input.is_action_just_released("jump") and velocity.y < 0:
 			velocity.y *= jump_cut
 		state = State.SHIELD if shield_active else (State.RUN if absf(velocity.x) > 1 else State.IDLE)
@@ -245,7 +268,14 @@ func _physics_process(delta: float) -> void:
 	external_push = Vector2.ZERO
 	velocity.x += push_x
 	var combined_speed: float = velocity.x
+	var landing_speed: float = velocity.y
+	var was_on_floor: bool = is_on_floor()
 	move_and_slide()
+	if is_on_floor() and not was_on_floor and landing_speed > 140.0:
+		land_squash = LAND_SQUASH_TIME
+		VisualFX.dust(global_position + Vector2(0, 7), 4 + int(landing_speed / 90.0))
+	if VisualFX.enabled:
+		_update_shadow()
 	if is_equal_approx(velocity.x, combined_speed):
 		velocity.x -= push_x
 	if state == State.DASH and dash_left == 0.0:
@@ -272,7 +302,7 @@ func _update_aim(horizontal: float, vertical: float, locked: bool) -> void:
 			direction = Vector2(facing, 0)
 	if direction != Vector2.ZERO:
 		aim = direction.normalized()
-	muzzle.position = aim * 13
+	muzzle.position = ByteArt.grown(SIZE_SCALES[size_level]) * (aim * 13)
 	shield_area.position = Vector2(facing * 12, 0)
 
 func _update_shield(delta: float) -> void:
@@ -298,6 +328,7 @@ func receive_projectile(amount: float, origin: Vector2, incoming: Vector2) -> vo
 		if shield_meter <= 0:
 			_break_shield()
 		shield_changed.emit(shield_meter, shield_max)
+		VisualFX.sparks(global_position + Vector2(facing * 15.0, 0), Vector2(facing, 0), PQStyle.GREEN, 6)
 		return
 	take_damage(amount, origin)
 
@@ -312,7 +343,12 @@ func take_damage(amount: float, origin: Vector2) -> void:
 	state = State.HURT
 	if amount > 0.0:
 		AudioManager.play_sfx(&"byte_hurt")
+		VisualFX.sparks(global_position, (global_position - origin).normalized(), PQStyle.RED, 9)
 	Events.impact.emit(0.05, 2.0)
+	if amount > 0.0 and size_level > 0:
+		# El tamaño extra absorbe el golpe: Byte se encoge un nivel y no pierde vida.
+		_set_size(size_level - 1, false)
+		return
 	health.damage(amount)
 
 func pit_respawn() -> void:
@@ -335,10 +371,13 @@ func shoot() -> void:
 		return
 	var item: WeaponData = current_weapon()
 	for direction: Vector2 in Projectile.spread_directions(aim, item.spread_count, item.spread_angle_deg):
-		var bullet: Projectile = pool.fire(false, muzzle.global_position, direction * item.bullet_speed, item.damage)
+		var bullet: Projectile = pool.fire(false, muzzle.global_position, direction * item.bullet_speed,
+			item.damage * SIZE_DAMAGE[size_level])
 		if bullet != null:
 			bullet.homing_turn_rad = deg_to_rad(item.homing_turn_deg)
 			bullet.marks = marker_active
+			bullet.power = SIZE_SCALES[size_level]
+			bullet.queue_redraw()
 	art_shot_left = ByteArt.RECOIL_TIME
 	shoot_wait += 1.0 / item.fire_rate
 	AudioManager.play_sfx(item.sfx)
@@ -366,6 +405,7 @@ func _die() -> void:
 	var dissolve: Tween = create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	dissolve.tween_method(_draw_death_frame, 0.0, ByteArt.DEATH_TIME, ByteArt.DEATH_TIME)
 	GameState.record_death()
+	VisualFX.explosion(global_position, PQStyle.CYAN, 1.3)
 	Events.player_died.emit()
 
 func _impact(_duration: float, power: float) -> void:
@@ -411,9 +451,63 @@ func _draw_death_frame(age: float) -> void:
 	art_death_age = age
 	queue_redraw()
 
+func size_name() -> String:
+	return SIZE_NAMES[size_level]
+
+## Escala de dibujo; al cambiar de tamaño alterna entre el anterior y el nuevo.
+func visual_size() -> float:
+	var target: float = SIZE_SCALES[size_level]
+	if size_change_left <= 0.0:
+		return target
+	return target if int(size_change_left / 0.07) % 2 == 0 else _size_from
+
+## Crece un tamaño. Si ya es Megabyte, recarga el firewall. Devuelve true si creció.
+func grow() -> bool:
+	if state == State.DEAD:
+		return false
+	if size_level >= MAX_SIZE:
+		shield_meter = shield_max
+		shield_broken = 0.0
+		shield_changed.emit(shield_meter, shield_max)
+		AudioManager.play_sfx(&"upgrade")
+		return false
+	_set_size(size_level + 1, true)
+	AudioManager.play_sfx(&"upgrade")
+	VisualFX.power_up(global_position, PQStyle.AMBER)
+	return true
+
+func _set_size(level: int, grew: bool) -> void:
+	_size_from = visual_size()
+	size_level = clampi(level, 0, MAX_SIZE)
+	size_change_left = SIZE_CHANGE_TIME
+	GameState.byte_size = size_level
+	size_changed.emit(size_level, grew)
+
+func _update_shadow() -> void:
+	if _shadow_ray == null:
+		_shadow_ray = PhysicsRayQueryParameters2D.new()
+		_shadow_ray.collision_mask = 1
+		_shadow_ray.exclude = [get_rid()]
+	_shadow_ray.from = global_position
+	_shadow_ray.to = global_position + Vector2(0, 104)
+	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(_shadow_ray)
+	shadow_depth = (Vector2(hit["position"]).y - global_position.y) if not hit.is_empty() else -1.0
+
+func _draw_shadow() -> void:
+	if shadow_depth < 0.0 or state == State.DEAD:
+		return
+	var near: float = (1.0 - clampf((shadow_depth - 7.0) / 97.0, 0.0, 0.6)) * visual_size()
+	draw_set_transform(Vector2(0, shadow_depth), 0.0, Vector2(1.0, 0.32))
+	for ring: int in range(3):
+		draw_circle(Vector2.ZERO, (11.0 - ring * 3.0) * near, Color(0, 0, 0, 0.24 * near))
+	draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void:
+	_draw_shadow()
+	var size: float = visual_size()
 	if state == State.DASH:
 		for index: int in range(trails.size() - 1, -1, -1):
-			ByteArt.draw_trail(self, to_local(trails[index]), dash_vector, 0.17 * (3 - index))
+			ByteArt.draw_trail(self, to_local(trails[index]), dash_vector, 0.17 * (3 - index), size)
 	ByteArt.draw_byte(self, visual_pose(), visual_frame(), facing, aim, dash_vector, art_shot_left,
-		hurt_left, invulnerability, art_death_age, shield_active, GameState.reduce_flashes)
+		hurt_left, invulnerability, art_death_age, shield_active, GameState.reduce_flashes,
+		land_squash / LAND_SQUASH_TIME, size)

@@ -56,7 +56,7 @@ class_name LevelData extends Resource
   "owned_upgrades": ["more_health"],
   "equipped": { "weapons": ["packet", "triple"], "passive": "" },
   "settings": { "screen_shake": true, "reduce_flashes": false, "assist_mode": false,
-                "music_volume": 0.8, "sfx_volume": 0.9 },
+                "fullscreen": false, "music_volume": 0.8, "sfx_volume": 0.9 },
   "stats": { "deaths": {"router_boss": 4}, "play_time_s": 812 }
 }
 ```

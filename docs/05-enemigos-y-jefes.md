@@ -17,7 +17,7 @@
 | Enemigo | PV | Movimiento | Ataque | Aviso | Mundo |
 |---|---:|---|---|---|---|
 | **Pop-up** | 3 | Aparece de golpe en un punto fijo (animación de ventana que se abre) | Dispara 1 "anuncio" lento (120 px/s) hacia Byte cada 1,8 s | Su barra de título parpadea 0,4 s | 1+ |
-| **Gusano de red** | 5 | Recorre un cable (`Path2D`) a 60 px/s | Al recibir daño se divide: suelta 2 paquetes en arco | Se hincha 0,3 s antes de dividirse | 1+ |
+| **Gusano de red** | 5 | Recorre un cable (`Path2D`) a 60 px/s | Si ve a Byte (< 200 px, sin terreno en medio) le dispara 1 paquete dirigido (120 px/s) cada ~1,9 s; al recibir daño se divide: suelta 2 paquetes en arco | Se hincha 0,3 s antes de disparar o dividirse | 1+ |
 | **Spyware** | 4 | Inmóvil, disfrazado de pickup | Salta hacia Byte cuando está a < 64 px | Parpadeo con glitch durante 0,4 s | 2+ |
 | **Troyano** | 8 | Camina despacio (40 px/s) | Abre un portal que genera 2 Pop-ups cada 5 s | El portal crece durante 1 s | 4+ |
 | **Bot DDoS** | 2 | Patrulla en horizontal y oscila en vertical | Suelta 6 balas lentas en abanico | Se ilumina 0,6 s | 1–5 |

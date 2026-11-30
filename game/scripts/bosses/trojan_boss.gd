@@ -233,6 +233,7 @@ func _defeat() -> void:
 	body.collision_layer = 0
 	body.hide()
 	pool.clear_enemy()
+	VisualFX.explosion(body.global_position, PQStyle.AMBER, 3.0)
 	_clear_minions()
 	BossArt.show_restoration(card)
 	GameState.record_boss_clear(player.health, &"w4_trojan_boss")
